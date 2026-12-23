@@ -26,3 +26,9 @@ Multiplayer parties need the version hosted on Claude; on GitHub Pages the game 
 ## Rights
 
 © 2026 PenGame Publishing, LLC. *Halloween Haunts: A Spooky Coloring Adventure* © Darnell Clark. All rights reserved. The source is visible here so the game can be hosted; it is not licensed for reuse. three.js is © the three.js authors under the MIT License.
+
+## Art credits
+
+- Night sky lighting: "Moonless Golf" HDRI by Poly Haven (CC0), via the three.js examples.
+- Surface textures (stone, wall, wood, roof, bark, path, ground) are generated procedurally for this game.
+- three.js r128 and its example add-ons (MIT), in `lib/`.
