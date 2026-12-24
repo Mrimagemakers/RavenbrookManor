@@ -9,6 +9,26 @@
 .esc-best{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:.82rem;color:var(--bone)}
 .esc-best li{display:flex;gap:10px;align-items:baseline;border-left:2px solid #ff3fa4;padding:4px 10px;flex-wrap:wrap}
 .esc-best li b{color:#ff7ac0;font-weight:400}.esc-best li span{color:var(--dim)}.esc-best li.none{border-color:var(--line);color:var(--dim)}
+.radar-box{margin-top:8px;display:flex;flex-direction:column;align-items:center;gap:5px}
+#radar{width:160px;height:160px;border-radius:50%;box-shadow:0 0 0 1px rgba(235,227,207,.18),0 6px 24px rgba(0,0,0,.5)}
+.threat{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;width:100%;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#threatFill{background:linear-gradient(90deg,#ffb04a,#ff3b3b);width:0;transition:width .25s}
+#radarInfo{font-size:.62rem;letter-spacing:.06em;color:var(--dim);text-align:center}#radarInfo.hot{color:#ff6b5a}
+.pause-card{max-width:720px}.pause-card h2{font-size:clamp(2.4rem,7vw,3.4rem)}
+.pause-roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pause-roles button{appearance:none;background:rgba(235,227,207,.03);border:1px solid var(--line);color:var(--bone);padding:10px;border-radius:2px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;font-family:var(--body)}
+.pause-roles button b{font-family:var(--display);font-weight:400;font-size:1.4rem}.pause-roles button span{font-size:.85rem;color:var(--dim)}
+.pause-roles button[aria-pressed="true"]{border-color:var(--moon);background:rgba(236,122,54,.09)}
+.pause-roles button:focus-visible{outline:2px solid var(--moon);outline-offset:3px}
+#mapView{z-index:46}
+.map-card{width:min(980px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:rgba(9,13,14,.92);border:1px solid var(--line);padding:16px;border-radius:2px}
+.map-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.map-head h2{margin:0;font-family:var(--display);font-weight:400;font-size:2rem;line-height:1}
+.map-wrap{display:flex;justify-content:center;min-height:0}
+#mapCanvas{max-width:100%;border-radius:50%}
+.map-key{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--mono);font-size:.72rem;color:var(--dim)}
+.map-key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}.map-key i.dia{border-radius:1px;transform:rotate(45deg)}
+@media (max-width:760px){#radar{width:120px;height:120px}}
+body[data-input="touch"] .radar-box{display:none}
 </style></head><body>
 <title>Ravenbrook Manor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -394,6 +414,23 @@ body[data-input="touch"] #crosshair{width:12px;height:12px;margin:-6px 0 0 -6px}
 <button id="cbExit" type="button" hidden>Exit viewer</button>
 <div id="cbRotate" hidden>Turn your phone sideways<small>then slide it into the viewer</small></div>
 
+<div class="overlay" id="pauseMenu" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+  <div class="gate-card pause-card">
+    <div class="eyebrow">The clocks wait for you</div>
+    <h2 id="pauseTitle">Paused</h2>
+    <div class="actions"><button class="btn primary" id="pResume" type="button">Resume</button><button class="btn" id="pMap" type="button">Map</button><button class="btn" id="pGuide" type="button">How to play</button><button class="btn" id="pMore" type="button">Settings &amp; more</button><button class="btn" id="pQuit" type="button">Quit to title</button></div>
+    <p class="section-label">Switch character</p>
+    <div class="pause-roles" id="pauseRoles"><button type="button" data-r="james"><b>James</b><span>More health</span></button><button type="button" data-r="rosa"><b>Rosa</b><span>Longer Echo</span></button><button type="button" data-r="alex"><b>Alex</b><span>Faster scan</span></button></div>
+    <p class="gate-fine">Keys: P pause · M map · T switch character · Shift run (Caps Lock keeps running) · 1–6 or the wheel switch weapons. Controller: Menu pause · R3 map · D-pad down switch character · LB run · RB weapons. VR: click the left thumbstick to pause.</p>
+  </div>
+</div>
+<div class="overlay" id="mapView" hidden role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+  <div class="map-card">
+    <div class="map-head"><div><div class="eyebrow">Ravenbrook, 1953</div><h2 id="mapTitle">Town map</h2></div><button class="btn" id="mapClose" type="button">Close <span class="kbd">M</span></button></div>
+    <div class="map-wrap"><canvas id="mapCanvas" width="800" height="800"></canvas></div>
+    <ul class="map-key"><li><i style="background:#fff"></i>You</li><li><i style="background:#ff3b3b"></i>The dead</li><li><i style="background:#5ab4ff"></i>Friends</li><li><i class="dia" style="background:#5de0a0"></i>Items from clues</li><li><i style="background:#efe4c8"></i>Unread clue</li><li><i class="dia" style="background:#ffd28a"></i>Escape room</li><li><i style="background:#ffc85a"></i>Keys</li></ul>
+  </div>
+</div>
 <div class="overlay" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
   <div class="guide-card">
     <div class="guide-head">
@@ -495,6 +532,8 @@ body[data-input="touch"] #crosshair{width:12px;height:12px;margin:-6px 0 0 -6px}
           <li><b>Tokens.</b> Escaping earns Ravenbrook tokens; a perfect midnight and Nightmare difficulty earn more.</li>
           <li><b>Play together.</b> On the title screen, start a party and share the 5-letter code. Friends who join share your night: the same dead, the same objectives, the same boards.</li>
           <li><b>Journal.</b> Press <span class="kbd">J</span> to read everything you have found so far.</li>
+          <li><b>Clues and the map.</b> Two clue notes are pinned near the start of every board. Read one and the things you still need are marked on the map (<span class="kbd">M</span>). The radar under your meters shows the dead as red dots.</li>
+          <li><b>Switch character.</b> Press <span class="kbd">T</span> (D-pad down on a controller) to swap between James, Rosa and Alex mid-game.</li>
           <li><b>Escape rooms.</b> When a board is done, the way out seals. Numbers written in 1953 are hidden nearby: hold Echo Shift to read them, then turn the dials on the stone lock to the code. Scan points you to the next one.</li>
           <li><b>Escape from Ravenbrook.</b> A timed mode on the title screen: find five keys hidden across the town and reach the Clocktower door before midnight. Your best runs are kept.</li>
         </ul>
@@ -686,8 +725,13 @@ body[data-input="touch"] #crosshair{width:12px;height:12px;margin:-6px 0 0 -6px}
       <button class="icon-btn" id="journalBtn" type="button">Journal</button>
       <button class="icon-btn" id="pageBtn" type="button">Page</button>
       <button class="icon-btn" id="soundBtn" type="button">Sound on</button>
-      <button class="icon-btn" id="pauseBtn" type="button">Pause</button>
+      <button class="icon-btn" id="mapBtn" type="button">Map <span class="kbd">M</span></button>
+      <button class="icon-btn" id="switchBtn" type="button">Switch <span class="kbd">T</span></button>
+      <button class="icon-btn" id="pauseBtn" type="button">Pause <span class="kbd">P</span></button>
     </div>
+    <div class="radar-box"><canvas id="radar" width="320" height="320" aria-label="Radar: red dots are the dead around you"></canvas>
+      <div class="threat"><span>Threat</span><div class="bar"><i id="threatFill"></i></div></div>
+      <div id="radarInfo">No dead nearby</div></div>
   </div>
   <div id="mpHud" hidden></div>
   <div id="crosshair"></div>
@@ -2506,6 +2550,7 @@ function setBoard(n) {
   store.set('rb-unlocked', Math.max(unlocked(), n));
   toast(`Board ${n} of 8`, b.name); try { NARR.board(n); } catch (e) {} refreshObjective(); journal(`Board ${n} · ${b.name}`, b.desc);
   renderBoardList(); greetCompanions(); layOutWeapons(); boardAmmo();
+  try { HUD2.boardClues(n); } catch (e) { console.warn(e); }
 }
 function takeRelic(id) {
   state.relics.add(id); relicMeshes[id].visible = false; relicMeshes[id].userData.taken = true;
@@ -3517,13 +3562,16 @@ function startGame() {
 }
 function enterPlay() {
   state.playing = true; state.paused = false;
+  try { HUD2.hidePause(); } catch (e) {}
   ui.menu.hidden = true; ui.hud.hidden = false; $('#endScreen').hidden = true;
   $('#playBtn').textContent = 'Resume';
   if (state.bell.active) $('#bell').hidden = false;
   refreshControlsUI();
 }
 function pause() {
-  if (!state.playing) return; state.paused = true; ui.menu.hidden = false; ui.hud.hidden = true; $('#touch').hidden = true; $('#bell').hidden = true; exitPointer(); renderBoardList(); refreshControlsUI();
+  if (!state.playing) return;
+  if (started && !state.ended && !renderer.xr.isPresenting) { try { HUD2.closeMap(); } catch (e) {} state.paused = true; ui.hud.hidden = true; $('#touch').hidden = true; $('#bell').hidden = true; exitPointer(); if (HUD2.showPause()) { refreshControlsUI(); return; } }
+  state.paused = true; ui.menu.hidden = false; ui.hud.hidden = true; $('#touch').hidden = true; $('#bell').hidden = true; exitPointer(); renderBoardList(); refreshControlsUI();
 }
 function revive() {
   for (const w of WEAPONS) if (w.ammo && wpn.owned.has(w.id)) wpn.ammo[w.ammo] = Math.max(wpn.ammo[w.ammo], AMMO[w.ammo].box); updateWeaponHud();
@@ -3563,7 +3611,7 @@ const settings = Object.assign({ sens: 1, invert: false, echoToggle: false, left
 const inv = () => settings.invert ? -1 : 1;
 let inputMode = matchMedia('(pointer:coarse)').matches ? 'touch' : 'kbm';
 let locked = false;
-let touchFire = false, touchEchoHeld = false, touchRun = false;
+let touchFire = false, touchEchoHeld = false, touchRun = false, runLock = false;
 const padIn = { mx: 0, mz: 0, lx: 0, ly: 0, sprint: false, echo: false, fire: false };
 let padIdx = null, padName = '', padPrev = [], padNavT = 0;
 const shortPad = id => (id || '').replace(/\(.*?\)/g, '').replace(/Vendor.*$/i, '').trim() || 'Game controller';
@@ -3679,7 +3727,10 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyE' && settings.echoToggle && !e.repeat) echoToggle = !echoToggle;
   if (e.code === 'KeyJ') ui.journal.hidden = !ui.journal.hidden;
   if (e.code === 'KeyC') togglePage();
-  if (e.code === 'KeyP') state.paused ? startGame() : pause();
+  if (e.code === 'KeyP') { if (HUD2.mapOpen) HUD2.closeMap(); state.paused ? startGame() : pause(); }
+  if (e.code === 'KeyM' && !e.repeat) HUD2.toggleMap();
+  if (e.code === 'KeyT' && !state.paused && !e.repeat) HUD2.switchRole();
+  if (e.code === 'CapsLock' && !e.repeat) { runLock = !runLock; toast(runLock ? 'Always run: on' : 'Always run: off', 'Caps Lock'); }
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; touchFire = touchEchoHeld = false; joy.x = joy.y = 0; });
@@ -3798,7 +3849,9 @@ function pollPad(dt) {
     return;
   }
   if (!$('#pageView').hidden && (edge(1) || edge(0) || edge(9))) { closePage(); return; }
-  const overlay = !$('#gate').hidden ? $('#gate') : !$('#vrSafety').hidden ? $('#vrSafety') : !$('#pageView').hidden ? $('#pageView') : !$('#deathScreen').hidden ? $('#deathScreen') : !$('#endScreen').hidden ? $('#endScreen') : !ui.menu.hidden ? ui.menu : null;
+  if (HUD2.mapOpen && (edge(1) || edge(11) || edge(9))) { HUD2.closeMap(); return; }
+  if (HUD2.mapOpen) return;
+  const overlay = !$('#pauseMenu').hidden ? $('#pauseMenu') : !$('#gate').hidden ? $('#gate') : !$('#vrSafety').hidden ? $('#vrSafety') : !$('#pageView').hidden ? $('#pageView') : !$('#deathScreen').hidden ? $('#deathScreen') : !$('#endScreen').hidden ? $('#endScreen') : !ui.menu.hidden ? ui.menu : null;
   if (overlay) {
     padNavT -= dt;
     const dir = (now[12] || now[14] || ly < -.6) ? -1 : (now[13] || now[15] || ly > .6) ? 1 : 0;
@@ -3809,6 +3862,7 @@ function pollPad(dt) {
     if (a && a.tagName === 'SELECT' && (edge(14) || edge(15))) { a.selectedIndex = Math.max(0, Math.min(a.options.length - 1, a.selectedIndex + (edge(15) ? 1 : -1))); a.dispatchEvent(new Event('change')); }
     if (overlay === ui.menu && (edge(3) || edge(8))) { try { GUIDE.open(0); } catch (e) {} return; }
     if ((edge(9) || edge(1)) && overlay === ui.menu && (edge(9) || started)) startGame();
+    if ((edge(9) || edge(1)) && overlay === $('#pauseMenu')) { HUD2.hidePause(); startGame(); }
     if (ry && overlay === ui.menu) ui.menu.scrollTop += ry * dt * 900;
     return;
   }
@@ -3824,6 +3878,8 @@ function pollPad(dt) {
   if (edge(3)) scan();
   if (edge(6)) reloadWeapon();
   if (edge(12)) togglePage();
+  if (edge(13)) HUD2.switchRole();
+  if (edge(11)) HUD2.openMap();
   if (edge(2) && settings.echoToggle) echoToggle = !echoToggle;
   if (edge(8) || edge(1) && !ui.journal.hidden) ui.journal.hidden = !ui.journal.hidden;
   else if (edge(1)) reloadWeapon();
@@ -4089,8 +4145,8 @@ function game(dt) {
   if (settings.breaks && playSecs > nextBreak) { nextBreak += 45 * 60; toast('Time for a break?', 'You have been in Ravenbrook for ' + Math.round(playSecs / 60) + ' minutes. Rest your eyes; the dead will wait.'); }
   let dirYaw = yaw;
   if (xr || cbOn) { camera.getWorldDirection(tmpDir); dirYaw = Math.atan2(-tmpDir.x, -tmpDir.z); }
-  const sprint = keys.ShiftLeft || keys.ShiftRight || padIn.sprint || touchRun;
-  const sp = (sprint ? 7 : 4.3) * dt * (state.bell.active ? .4 : 1);
+  const sprint = (keys.ShiftLeft || keys.ShiftRight || padIn.sprint || touchRun) !== runLock;
+  const sp = (sprint ? 9.2 : 4.3) * dt * (state.bell.active ? .4 : 1);
   const fx = -Math.sin(dirYaw), fz = -Math.cos(dirYaw), rx = Math.cos(dirYaw), rz = -Math.sin(dirYaw);
   const p = rig.position;
   p.x += (fx * -mz + rx * mx) * sp; p.z += (fz * -mz + rz * mx) * sp;
@@ -4339,7 +4395,7 @@ const CB = (() => {
     const portrait = innerHeight > innerWidth * 1.05; el('cbRotate').hidden = !portrait;
     if (mode === 'watch') { tour(dt); VM.holder.visible = false; gazeRing.visible = false; }
     else {
-      if (state.playing && state.paused && $('#deathScreen').hidden && !state.ended) enterPlay();
+      if (state.playing && state.paused && $('#deathScreen').hidden && !state.ended && !VRPAUSE.on) enterPlay();
       gazeRing.visible = state.playing && !state.paused;
       if (vrWrist.mesh.parent !== camera) vrWrist.attach();
       wristT -= dt; if (wristT <= 0) { wristT = .5; vrWrist.draw(); }
@@ -4379,7 +4435,7 @@ function frame() {
     if (xr) {
       perfAvg += (dt - perfAvg) * .05; perfT += dt;
       if (perfT > 2) { perfT = 0; if (perfAvg > .019 && perfCap > .4) { perfCap = Math.max(.4, perfCap - .15); mist.visible = false; } }
-      if (state.playing && state.paused && $('#deathScreen').hidden && !state.ended) enterPlay();
+      if (state.playing && state.paused && $('#deathScreen').hidden && !state.ended && !VRPAUSE.on) enterPlay();
     }
     VM.holder.visible = state.playing && !state.ended;
     ambient(dt);
@@ -4391,6 +4447,8 @@ function frame() {
     NPC.tick(dt);
     RIGS.tick(dt);
     ESC.tick(dt);
+    HUD2.tick(dt);
+    VRPAUSE.poll();
     NEON.tick(dt);
     ULTRA.tick(dt);
   } catch (e) {
@@ -5498,7 +5556,7 @@ const ESC = (() => {
   function capMul() { return RUN.on ? 1.15 + Math.min(.8, (1 - Math.max(0, RUN.t) / 480) * .8) : 1; }
   document.getElementById('escBtn') && document.getElementById('escBtn').addEventListener('click', startRun);
   renderBest();
-  return { seal, objective, target, tick, startRun, stopRun, endRun, runObjective, runTarget, capMul, clearRoom, get running() { return RUN.on; }, get lastRun() { return RUN.last; }, set lastRun(v) { RUN.last = v; }, onDeath() { if (RUN.on) { RUN.deaths++; RUN.t -= 20; toast('−20 seconds', 'The clock does not wait'); } } };
+  return { runKeyPositions: () => RUN.keys.map(k => k.pos), runKeyTaken: i => !!(RUN.keys[i] && RUN.keys[i].got), runAllKeys: () => RUN.on && RUN.got >= RUN.need, seal, objective, target, tick, startRun, stopRun, endRun, runObjective, runTarget, capMul, clearRoom, get running() { return RUN.on; }, get lastRun() { return RUN.last; }, set lastRun(v) { RUN.last = v; }, onDeath() { if (RUN.on) { RUN.deaths++; RUN.t -= 20; toast('−20 seconds', 'The clock does not wait'); } } };
 })();
 
 /* ================= neon night: signs that hum over every landmark ================= */
@@ -5543,6 +5601,207 @@ const NEON = (() => {
   }
   setTimeout(() => signs.forEach(s => redraw(s.mat.map)), 2500); // once the sign font has loaded
   return { tick, signs };
+})();
+
+/* ================= pause screen, radar, town map, character switching and clue notes ================= */
+const HUD2 = (() => {
+  const $e = id => document.getElementById(id);
+  const ROLE_INFO = { james: 'More health; fear builds half as fast', rosa: 'Echo Shift lasts nearly twice as long', alex: 'Scan recharges twice as fast' };
+  /* ---------- what still needs finding on this board ---------- */
+  function boardItems() {
+    const L = [];
+    try {
+      if (boss) boss.targets.filter(t => t.alive).forEach(t => L.push({ p: t.fig.position, k: 'boss' }));
+      switch (state.board) {
+        case 1: B.lanterns.filter(l => !l.lit).forEach(l => L.push({ p: l.pos })); break;
+        case 2: if (state.pumpkinsLit < 5) B.pumpkins.filter(p => !p.lit).forEach(p => L.push({ p: p.pos })); else L.push({ p: new V3(-14, 0, 8) }); break;
+        case 3: if (state.relics.size < 3) ['ring', 'invite', 'veil'].filter(id => !state.relics.has(id)).forEach(id => { const it = interactables.find(i => i.id === id); if (it) L.push({ p: it.pos }); }); else L.push({ p: ALTAR }); break;
+        case 4: B.fairies.filter(f => !f.caught).forEach(f => L.push({ p: f.pos })); break;
+        case 5: if (!state.crystalPlaced) L.push({ p: PEDESTAL }); else mirrors.filter(m => m.state !== m.target).forEach(m => L.push({ p: m.g.position })); break;
+        case 6: B.dancers.filter(d => d.ghoul && !d.unmasked).forEach(d => L.push({ p: d.pos })); break;
+        case 7: if (state.ingredients.size < 3) Object.values(B.ingredients).filter(it => !it.taken).forEach(it => L.push({ p: it.pos })); else L.push({ p: CAULDRON }); break;
+        default: L.push({ p: TOWER.clone().add(new V3(1.6, 0, 1)) });
+      }
+    } catch (e) {}
+    return L;
+  }
+  /* ---------- clue notes: read one and the board's items go on the map ---------- */
+  const CLUE_TEXT = [
+    ["Groundskeeper's ledger", 'Four lanterns ring the old graves. I marked each one on my map, in case the dark comes early.'],
+    ["Farmer's almanac, torn page", 'Five hollow pumpkins, and one only burns in 1953. My map shows where every one is planted.'],
+    ['Wedding planner\u2019s card', 'Ring box, invitation, veil. The bride\u2019s things were scattered when the clocks stopped. I drew where they fell.'],
+    ['Scout\u2019s field notes', 'Six fairies keep to their circles in the forest. I charted every circle.'],
+    ['Carnival roustabout\u2019s chalk map', 'The crystal goes on the pedestal, then the mirrors turn. I marked them all.'],
+    ['Torn dance card', 'Three of the dancers are not ghosts. I watched where they stood all night.'],
+    ['Apothecary receipt', 'Nightshade, a raven\u2019s feather and the sisters\u2019 book. I know where each is hidden.'],
+    ['Clockmaker\u2019s letter', 'The hands belong on the Clocktower. The way up is marked.']
+  ];
+  const C = { notes: [], revealed: {}, runKeys: new Set() };
+  const paperTex = canvasTex(128, 160, (g, w, h) => { g.fillStyle = '#efe4c8'; g.fillRect(8, 8, w - 16, h - 16); g.fillStyle = 'rgba(60,40,20,.55)'; for (let y = 34; y < h - 24; y += 14) g.fillRect(22, y, w - 44 - (y % 28 ? 18 : 0), 3); g.strokeStyle = '#9a3d14'; g.lineWidth = 4; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#9a3d14'; g.font = '700 30px Georgia'; g.textAlign = 'center'; g.fillText('?', w / 2, 30); });
+  function spot(c, a, b) {
+    for (let t = 0; t < 50; t++) { const ang = rand(0, 6.283), d = rand(a, b), p = new V3(c.x + Math.cos(ang) * d, 0, c.z + Math.sin(ang) * d); if (Math.hypot(p.x, p.z) > 58) continue; const q = p.clone(); collide(q, .5); if (q.distanceTo(p) < .05) return p; }
+    return new V3(c.x + rand(-4, 4), 0, c.z + rand(-4, 4));
+  }
+  function clearNotes() { C.notes.forEach(n => { scene.remove(n.g); const i = interactables.indexOf(n.it); if (i >= 0) interactables.splice(i, 1); }); C.notes = []; }
+  function placeNote(p, title, text, onRead) {
+    const g = new THREE.Group(); g.position.set(p.x, gh(p.x, p.z), p.z);
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, 1.1, 6), woodMat); stake.position.y = .55; g.add(stake);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: paperTex, transparent: true })); s.scale.set(.34, .42, 1); s.position.y = 1.25; g.add(s);
+    const halo = glow(0xffe2a0, .9, .45); halo.position.y = 1.25; g.add(halo);
+    scene.add(g);
+    const n = { g, s, halo, read: false, p };
+    n.it = { id: 'clue' + C.notes.length, pos: p, r: 2.2, label: 'Read the clue', when: () => !n.read,
+      use: () => { n.read = true; halo.visible = false; s.material.opacity = .45; Audio.chime(); toast(title, 'Marked on your map (M)'); journal('Clue · ' + title, text); onRead(); } };
+    interactables.push(n.it); C.notes.push(n);
+  }
+  function boardClues(n) {
+    clearNotes();
+    if (ESC.running) return runClues();
+    const b = BOARDS[n - 1], s = new V3(b.start[0], 0, b.start[1]), [title, text] = CLUE_TEXT[n - 1];
+    for (let i = 0; i < 2; i++) placeNote(spot(s, 5 + i * 4, 11 + i * 6), title, text, () => { C.revealed[n] = true; });
+  }
+  function runClues() {
+    const spots = BOARDS.map(b => new V3(b.start[0], 0, b.start[1]));
+    spots.forEach(p => placeNote(spot(p, 3, 9), 'A runner\u2019s scrawl', 'Someone else tried to get out tonight. They marked where they saw the keys.', () => {
+      const keys = (ESC.runKeyPositions && ESC.runKeyPositions()) || [];
+      keys.map((k, i) => ({ k, i, d: Math.hypot(k.x - p.x, k.z - p.z) })).filter(o => !C.runKeys.has(o.i)).sort((a, b) => a.d - b.d).slice(0, 2).forEach(o => C.runKeys.add(o.i));
+    }));
+  }
+  /* ---------- radar: enemies as red dots around you ---------- */
+  const rad = $e('radar'), rg = rad && rad.getContext('2d'), info = $e('radarInfo');
+  const RANGE = 38; let radT = 0;
+  function markers() {
+    const M = [];
+    if (C.revealed[state.board] && !ESC.running) boardItems().forEach(o => M.push({ p: o.p, c: o.k === 'boss' ? '#ff5a3c' : '#5de0a0', s: o.k === 'boss' ? 6 : 4.5, shape: 'diamond' }));
+    try { const t = ESC.target && ESC.target(playerPos()); if (t) M.push({ p: t, c: '#ffd28a', s: 5, shape: 'diamond' }); } catch (e) {}
+    if (ESC.running && ESC.runKeyPositions) ESC.runKeyPositions().forEach((k, i) => { if (C.runKeys.has(i) && !ESC.runKeyTaken(i)) M.push({ p: k, c: '#ffc85a', s: 5.5, shape: 'key' }); });
+    if (ESC.running && ESC.runAllKeys && ESC.runAllKeys()) M.push({ p: TOWER, c: '#ffc85a', s: 6, shape: 'diamond' });
+    C.notes.filter(n => !n.read).forEach(n => M.push({ p: n.p, c: '#efe4c8', s: 3.5, shape: 'square' }));
+    return M;
+  }
+  function drawMark(g, x, y, m) {
+    g.fillStyle = m.c; g.beginPath();
+    if (m.shape === 'diamond') { g.moveTo(x, y - m.s); g.lineTo(x + m.s, y); g.lineTo(x, y + m.s); g.lineTo(x - m.s, y); }
+    else if (m.shape === 'square') g.rect(x - m.s / 2, y - m.s / 2, m.s, m.s);
+    else if (m.shape === 'key') { g.arc(x, y - 2, m.s * .55, 0, 6.283); g.rect(x - 1.2, y, 2.4, m.s); }
+    else g.arc(x, y, m.s, 0, 6.283);
+    g.fill();
+  }
+  function drawRadar() {
+    if (!rg) return; const W = rad.width, c = W / 2, R = c - 6, k = R / RANGE, pp = playerPos();
+    rg.clearRect(0, 0, W, W);
+    rg.save(); rg.beginPath(); rg.arc(c, c, R, 0, 6.283); rg.clip();
+    rg.fillStyle = 'rgba(6,10,12,.78)'; rg.fillRect(0, 0, W, W);
+    // world → radar, rotated so that where you look is up
+    const cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const toR = (x, z) => { const dx = x - pp.x, dz = z - pp.z; return [c + (dx * cs - dz * sn) * k, c + (dx * sn + dz * cs) * k]; };
+    rg.fillStyle = 'rgba(235,227,207,.10)';
+    for (const b of colliders) { if (!b.hw) continue; if (Math.abs(b.x - pp.x) > RANGE + 12 || Math.abs(b.z - pp.z) > RANGE + 12) continue; const [x, y] = toR(b.x, b.z); rg.save(); rg.translate(x, y); rg.rotate(yaw); rg.fillRect(-b.hw * k, -b.hd * k, b.hw * 2 * k, b.hd * 2 * k); rg.restore(); }
+    rg.strokeStyle = 'rgba(235,227,207,.14)'; rg.lineWidth = 1; for (const f of [.33, .66]) { rg.beginPath(); rg.arc(c, c, R * f, 0, 6.283); rg.stroke(); }
+    // sweep
+    const sw = (T * 1.6) % 6.283; const grd = rg.createConicGradient ? rg.createConicGradient(sw, c, c) : null;
+    if (grd) { grd.addColorStop(0, 'rgba(93,224,160,.22)'); grd.addColorStop(.12, 'rgba(93,224,160,0)'); grd.addColorStop(1, 'rgba(93,224,160,0)'); rg.fillStyle = grd; rg.fillRect(0, 0, W, W); }
+    for (const m of markers()) { let [x, y] = toR(m.p.x, m.p.z); const dx = x - c, dy = y - c, d = Math.hypot(dx, dy); if (d > R - 5) { x = c + dx / d * (R - 5); y = c + dy / d * (R - 5); } drawMark(rg, x, y, m); }
+    companions.forEach(cc => { const [x, y] = toR(cc.g.position.x, cc.g.position.z); drawMark(rg, x, y, { c: '#5ab4ff', s: 3.2 }); });
+    let near = 0, nd = 99;
+    for (const z of zombies) {
+      const u = z.userData; if (!u.alive || !z.visible) continue;
+      const d = Math.hypot(z.position.x - pp.x, z.position.z - pp.z); if (d < 25) near++; nd = Math.min(nd, d);
+      if (d > RANGE) continue; const [x, y] = toR(z.position.x, z.position.z);
+      const pulse = 3 + (u.kind === 'brute' ? 1.6 : 0) + Math.sin(T * 8 + d) * .6;
+      rg.fillStyle = 'rgba(255,40,40,.25)'; rg.beginPath(); rg.arc(x, y, pulse + 3, 0, 6.283); rg.fill();
+      drawMark(rg, x, y, { c: '#ff3b3b', s: pulse });
+    }
+    rg.restore();
+    rg.strokeStyle = 'rgba(235,227,207,.35)'; rg.lineWidth = 1.5; rg.beginPath(); rg.arc(c, c, R, 0, 6.283); rg.stroke();
+    // north, and you
+    { const [nx, ny] = toR(pp.x, pp.z - (R - 11) / k); rg.fillStyle = '#ec7a36'; rg.font = '700 20px monospace'; rg.textAlign = 'center'; rg.textBaseline = 'middle'; rg.fillText('N', nx, ny); }
+    rg.fillStyle = '#fff'; rg.beginPath(); rg.moveTo(c, c - 7); rg.lineTo(c + 5, c + 5); rg.lineTo(c, c + 2); rg.lineTo(c - 5, c + 5); rg.fill();
+    if (info) { info.textContent = near ? `${near} dead within 25 m · nearest ${Math.round(nd)} m` : 'No dead nearby'; info.classList.toggle('hot', near > 0 && nd < 10); }
+    const meter = $e('threatFill'); if (meter) meter.style.width = Math.min(100, near * 14 + (nd < 25 ? (25 - nd) * 2 : 0)) + '%';
+  }
+  /* ---------- the full map ---------- */
+  const mapEl = $e('mapView'), mc = $e('mapCanvas'), mg = mc && mc.getContext('2d');
+  let mapOpen = false, pausedByMap = false;
+  function drawMap() {
+    if (!mg) return; const W = mc.width, H = mc.height, S = Math.min(W, H) / 140, c = [W / 2, H / 2];
+    const toM = (x, z) => [c[0] + x * S, c[1] + z * S];
+    mg.clearRect(0, 0, W, H);
+    const bg = mg.createRadialGradient(c[0], c[1], 10, c[0], c[1], 66 * S); bg.addColorStop(0, '#1b2421'); bg.addColorStop(1, '#0b100f');
+    mg.fillStyle = bg; mg.beginPath(); mg.arc(c[0], c[1], 66 * S, 0, 6.283); mg.fill();
+    mg.strokeStyle = 'rgba(200,180,150,.35)'; mg.lineWidth = 5 * S * .4; mg.setLineDash([]);
+    mg.beginPath(); BOARDS.forEach((b, i) => { const [x, y] = toM(b.start[0], b.start[1]); i ? mg.lineTo(x, y) : mg.moveTo(x, y); }); mg.stroke();
+    mg.fillStyle = 'rgba(235,227,207,.22)';
+    for (const b of colliders) { if (!b.hw) continue; const [x, y] = toM(b.x, b.z); mg.fillRect(x - b.hw * S, y - b.hd * S, b.hw * 2 * S, b.hd * 2 * S); }
+    mg.font = `600 ${Math.max(11, 3.2 * S)}px Georgia`; mg.textAlign = 'center';
+    BOARDS.forEach((b, i) => { const [x, y] = toM(b.start[0], b.start[1]); const cur = i + 1 === state.board; mg.fillStyle = cur ? '#ec7a36' : 'rgba(235,227,207,.7)'; mg.beginPath(); mg.arc(x, y, (cur ? 2.2 : 1.4) * S, 0, 6.283); mg.fill(); mg.fillText(`${i + 1} · ${b.name}`, x, y - 3 * S); });
+    for (const m of markers()) { const [x, y] = toM(m.p.x, m.p.z); drawMark(mg, x, y, { ...m, s: m.s * 1.6 }); }
+    companions.forEach(cc => { const [x, y] = toM(cc.g.position.x, cc.g.position.z); drawMark(mg, x, y, { c: '#5ab4ff', s: 5 }); });
+    for (const z of zombies) { if (!z.userData.alive || !z.visible) continue; const [x, y] = toM(z.position.x, z.position.z); drawMark(mg, x, y, { c: '#ff3b3b', s: 4.5 }); }
+    const pp = playerPos(), [px, py] = toM(pp.x, pp.z);
+    mg.save(); mg.translate(px, py); mg.rotate(-yaw); mg.fillStyle = '#fff'; mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(0, -11); mg.lineTo(8, 8); mg.lineTo(0, 3); mg.lineTo(-8, 8); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
+  }
+  function openMap() {
+    if (!mapEl || !state.playing) return; mapOpen = true; mapEl.hidden = false;
+    if (!state.paused) { state.paused = true; pausedByMap = true; exitPointer(); }
+    const r = mapEl.querySelector('.map-wrap').getBoundingClientRect(); const s = Math.min(r.width, innerHeight * .78); mc.width = mc.height = Math.round(s * Math.min(2, devicePixelRatio || 1)); mc.style.width = mc.style.height = s + 'px';
+    drawMap(); $e('mapClose').focus();
+  }
+  function closeMap() { if (!mapOpen) return; mapOpen = false; mapEl.hidden = true; if (pausedByMap) { pausedByMap = false; state.paused = false; refreshControlsUI(); } }
+  function toggleMap() { mapOpen ? closeMap() : openMap(); }
+  $e('mapClose') && $e('mapClose').addEventListener('click', closeMap);
+  $e('mapBtn') && $e('mapBtn').addEventListener('click', openMap);
+  /* ---------- switching who you play ---------- */
+  function switchRole(to) {
+    if (!started || state.ended) return;
+    const order = ['james', 'rosa', 'alex'], old = role, nxt = to || order[(order.indexOf(role) + 1) % 3]; if (nxt === old) return;
+    const frac = state.maxHp ? state.hp / state.maxHp : 1;
+    role = nxt; store.set('rb-role', role);
+    state.maxHp = role === 'james' ? 150 : 100; state.hp = Math.max(1, Math.round(state.maxHp * frac));
+    document.querySelectorAll('.role[data-role]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.role === role)));
+    // the one you were steps out beside you; the one you chose leaves the group
+    const pp = playerPos(), gOld = heroModels[old], gNew = heroModels[nxt];
+    if (gNew) gNew.visible = false;
+    const i = companions.findIndex(c => c.key === nxt); if (i >= 0) companions.splice(i, 1);
+    if (gOld) { const p = new V3(pp.x + Math.cos(yaw) * 1.4, 0, pp.z - Math.sin(yaw) * 1.4); collide(p, .4); gOld.position.set(p.x, gh(p.x, p.z), p.z); gOld.visible = true; companions.push({ g: gOld, key: old, pos: new V3(p.x, 0, p.z) }); }
+    Audio.chime(); toast(`Now playing as ${HEROES[nxt].name}`, ROLE_INFO[nxt]);
+    try { refreshObjective(); } catch (e) {}
+    renderRoles();
+  }
+  function renderRoles() { document.querySelectorAll('#pauseRoles button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === role))); }
+  document.querySelectorAll('#pauseRoles button').forEach(b => b.addEventListener('click', () => switchRole(b.dataset.r)));
+  $e('switchBtn') && $e('switchBtn').addEventListener('click', () => switchRole());
+  /* ---------- the pause screen ---------- */
+  const pm = $e('pauseMenu');
+  function showPause() { if (!pm) return false; pm.hidden = false; renderRoles(); setTimeout(() => $e('pResume').focus(), 30); return true; }
+  function hidePause() { if (pm) pm.hidden = true; }
+  $e('pResume') && $e('pResume').addEventListener('click', () => { hidePause(); startGame(); });
+  $e('pMap') && $e('pMap').addEventListener('click', () => { hidePause(); enterPlay(); openMap(); });
+  $e('pGuide') && $e('pGuide').addEventListener('click', () => { try { GUIDE.open(0); } catch (e) {} });
+  $e('pMore') && $e('pMore').addEventListener('click', () => { hidePause(); ui.menu.hidden = false; });
+  $e('pQuit') && $e('pQuit').addEventListener('click', () => { hidePause(); state.ended = true; ui.menu.hidden = false; started && (started = true); });
+  /* ---------- per frame ---------- */
+  function tick(dt) {
+    for (const n of C.notes) if (!n.read) { n.s.position.y = 1.25 + Math.sin(T * 2 + n.p.x) * .05; n.halo.material.opacity = .5 + .3 * Math.sin(T * 3 + n.p.z); }
+    radT -= dt; if (radT <= 0 && state.playing && !renderer.xr.isPresenting) { radT = 1 / 15; drawRadar(); }
+    if (mapOpen) drawMap();
+  }
+  return { tick, boardClues, clearNotes, switchRole, openMap, closeMap, toggleMap, showPause, hidePause, get mapOpen() { return mapOpen; }, boardItems };
+})();
+/* VR: click the left thumbstick to pause and resume (the headset's own menu button belongs to the system) */
+const VRPAUSE = (() => {
+  let on = false, prev = false;
+  function poll() {
+    if (!renderer.xr.isPresenting) { on = false; return; }
+    const s = renderer.xr.getSession(); if (!s) return;
+    let now = false; for (const src of s.inputSources) if (src.handedness === 'left' && src.gamepad && src.gamepad.buttons[3] && src.gamepad.buttons[3].pressed) now = true;
+    if (now && !prev && state.playing && !state.ended) {
+      on = !on; state.paused = on;
+      if (on) vrPanel.set('Paused', 'Click the left thumbstick to carry on'); else { refreshObjective(); }
+    }
+    prev = now;
+  }
+  return { poll, get on() { return on; } };
 })();
 
 // shots and blows throw sparks where they land
