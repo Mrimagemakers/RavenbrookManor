@@ -2988,11 +2988,23 @@ const HERO_TIPS = {
   8: { james: 'This is it. Midnight or never.', rosa: 'When the sisters fall, pull the rope on the beat.', alex: 'Three signatures in the belfry. They’re coming down.' }
 };
 const companions = [];
+const heroGltf = {};
 function loadHeroes() {
   const data = window.RB_MEDIA || {}; if (!THREE.GLTFLoader) return;
   const loader = new THREE.GLTFLoader();
   for (const k of Object.keys(HEROES)) {
-    if (!data[k]) continue;
+    loadGLB(loader, 'npc/m/' + k + '.glb', gltf => {
+      heroGltf[k] = gltf;
+      const g = new THREE.Group(); const e = RIGS.attach(gltf, g, { h: HEROES[k].h, mode: 'hero' });
+      const hand = new V3(k === 'alex' ? -.27 : .27, HEROES[k].h * .5, .12);
+      const fl = glow(0xffd9a0, .45, .95); fl.position.copy(hand); g.add(fl);
+      g.userData = { key: k, name: HEROES[k].name, rigged: e };
+      if (heroModels[k]) scene.remove(heroModels[k]);
+      scene.add(g); heroModels[k] = g; placeHeroes(); if (Object.keys(heroModels).length === 3) setTimeout(warmUp, 50);
+    }, () => heroFallback(k));
+  }
+  function heroFallback(k) {
+    if (!data[k]) return;
     const bin = atob(data[k].split(',').pop()); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     loader.parse(buf.buffer, '', gltf => {
       const m = gltf.scene, box = new THREE.Box3().setFromObject(m), s = HEROES[k].h / (box.max.y - box.min.y);
@@ -3034,11 +3046,29 @@ function greetCompanions() {
 }
 ['a', 'b'].forEach((_, i) => interactables.push({ id: 'companion' + i, pos: new V3(9999, 0, 9999), r: 2.6, label: '', when: () => false,
   hint: () => { const c = companions[i]; if (!c) return ''; interactables.find(x => x.id === 'companion' + i).pos.copy(c.pos); return companionLine(c.key); } }));
+const _hc = new V3();
 function animateHeroes(dt, pp) {
   const inGame = started && !state.ended;
   for (const k in heroModels) {
     const g = heroModels[k]; if (!g.visible) continue;
-    g.children[0].scale.y = g.children[0].scale.x * (1 + Math.sin(T * 1.8 + k.length) * .006);
+    if (!g.userData.rigged) g.children[0].scale.y = g.children[0].scale.x * (1 + Math.sin(T * 1.8 + k.length) * .006);
+    if (!inGame && g.userData.rigged) { camera.getWorldPosition(_hc); const want = Math.atan2(_hc.x - g.position.x, _hc.z - g.position.z) + (k === 'james' ? .25 : k === 'alex' ? -.25 : 0); let dd = want - g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); g.rotation.y += dd * Math.min(1, dt * 3); }
+    const c = inGame && pp && g.userData.rigged ? companions.find(cc => cc.g === g) : null;
+    if (c && !state.paused) {
+      // keep a slot just behind you, one on each side; walk when a little behind, run to catch up
+      const side = companions.indexOf(c) ? -1 : 1, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const sx = pp.x + fz * -1.7 * side - fx * 2.1, sz = pp.z - fx * -1.7 * side - fz * 2.1;
+      const dx = sx - g.position.x, dz = sz - g.position.z, d = Math.hypot(dx, dz);
+      if (d > 30) { g.position.set(sx, gh(sx, sz), sz); }
+      else if (d > .9) {
+        c.move = d > 5 ? 4.3 : d > 2 ? 2.2 : 1.3;
+        const st = Math.min(d, c.move * dt), p = new V3(g.position.x + dx / d * st, 0, g.position.z + dz / d * st); collide(p, .4);
+        g.position.set(p.x, gh(p.x, p.z), p.z);
+        const want = Math.atan2(dx, dz); let dd = want - g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); g.rotation.y += dd * Math.min(1, dt * 6);
+        c.pos.set(g.position.x, 0, g.position.z); continue;
+      }
+      c.pos.set(g.position.x, 0, g.position.z);
+    }
     if (inGame && pp) {
       const d = Math.hypot(pp.x - g.position.x, pp.z - g.position.z);
       if (d < 9) { const want = Math.atan2(pp.x - g.position.x, pp.z - g.position.z); let dd = want - g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); g.rotation.y += dd * Math.min(1, dt * 2.5); }
@@ -4338,6 +4368,7 @@ function frame() {
     CB.tick(dt);
     MP.tick(dt);
     NPC.tick(dt);
+    RIGS.tick(dt);
     ULTRA.tick(dt);
   } catch (e) {
     if (frameErr++ < 3) { console.error('Ravenbrook frame error', e); try { vrPanel.flash('Recovered from an error'); } catch (e2) {} }
@@ -4520,19 +4551,103 @@ const NPC = (() => {
       a.mixer.update(dt * (moved > .08 ? Math.min(2.6, Math.max(.45, moved / a.speed)) : .3));
     }
   }
-  return { prepare, applyStatic, applyAnimated, tick };
+  return { prepare, applyStatic, applyAnimated, tick, hideBody };
 })();
+/* ================= Meshy characters with their own skeletons: idle, walk, run, attack and scream clips,
+   blended by what each one is doing. Files live in npc/m/<name>.glb. */
+const RIGS = (() => {
+  const list = [], _p = new V3();
+  function attach(gltf, root, o) {
+    if (!THREE.SkeletonUtils) return null;
+    const model = THREE.SkeletonUtils.clone(gltf.scene);
+    model.traverse(c => {
+      if (!c.isMesh) return;
+      c.castShadow = true; c.receiveShadow = true; c.frustumCulled = false;
+      const m = c.material = c.material.clone(); m.envMapIntensity = .7; if (m.map) m.map.anisotropy = 8;
+      if (c.isSkinnedMesh) m.skinning = true;
+      if (o.tint) m.color.multiplyScalar(o.tint);
+      if (o.ghost) { m.transparent = true; m.opacity = o.ghost; m.emissive = new THREE.Color(0x6a9ab0); m.emissiveIntensity = .35; m.depthWrite = false; }
+    });
+    // stand on the ground at the wanted height, facing +z like every rig in the game
+    model.updateMatrixWorld(true);
+    // measure the posed (skinned) vertices: Meshy skeletons carry their own unit scale
+    const box = new THREE.Box3(), v = new V3();
+    model.traverse(c => {
+      if (!c.isMesh) return; const pa = c.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 4000));
+      if (c.isSkinnedMesh) c.skeleton.update();
+      for (let i = 0; i < pa.count; i += step) { v.fromBufferAttribute(pa, i); if (c.isSkinnedMesh && c.boneTransform) c.boneTransform(i, v); box.expandByPoint(v.applyMatrix4(c.matrixWorld)); }
+    });
+    const h = box.max.y - box.min.y || 1;
+    const ws = root.getWorldScale(new V3()).y || 1, s = (o.h || 1.8) / h / ws;
+    const wrap = new THREE.Group(); wrap.rotation.y = o.rotY || 0; wrap.add(model);
+    model.scale.multiplyScalar(s); model.position.y -= box.min.y * s;
+    model.position.x -= (box.min.x + box.max.x) / 2 * s; model.position.z -= (box.min.z + box.max.z) / 2 * s;
+    root.add(wrap);
+    const mixer = new THREE.AnimationMixer(model), A = {};
+    for (const clip of gltf.animations) A[clip.name] = mixer.clipAction(clip);
+    ['attack', 'scream'].forEach(k => { if (A[k]) { A[k].setLoop(THREE.LoopRepeat); } });
+    const e = { root, model, wrap, mixer, A, cur: '', last: root.getWorldPosition(new V3()), speed: 0, mode: o.mode || 'idle', o, t: Math.random() * 4 };
+    play(e, A.idle ? 'idle' : Object.keys(A)[0], 0);
+    if (e.A[e.cur]) e.A[e.cur].time = Math.random() * e.A[e.cur].getClip().duration;
+    list.push(e); root.userData.rigged = e;
+    return e;
+  }
+  function play(e, name, fade = .25, ts = 1) {
+    const a = e.A[name] || e.A.walk || e.A.idle; if (!a) return;
+    a.timeScale = ts;
+    if (e.cur === name) return;
+    const prev = e.A[e.cur];
+    a.reset().play(); if (prev && fade > 0) a.crossFadeFrom(prev, fade, false); else if (prev) prev.stop();
+    e.cur = name;
+  }
+  const pick = {
+    zombie(e, sp) {
+      const u = e.root.userData;
+      if (u.dying >= 0 || !u.alive) return ['idle', 0];
+      if (u.rise < .95) return [e.A.scream ? 'scream' : 'idle', 1];
+      const d = Math.hypot(rig.position.x - e.root.position.x, rig.position.z - e.root.position.z);
+      if (d < 1.7) return [e.A.attack ? 'attack' : 'idle', 1.15];
+      if (sp > .08) return u.kind === 'runner' || sp > 2.6 ? [e.A.run ? 'run' : 'walk', Math.min(1.6, Math.max(.6, sp / 3.6))] : ['walk', Math.min(1.25, Math.max(.45, sp / 1.25))];
+      return ['idle', 1];
+    },
+    hero(e, sp) { return sp > 2.4 ? ['run', Math.min(1.4, sp / 4)] : sp > .12 ? ['walk', Math.min(1.5, Math.max(.6, sp / 1.4))] : ['idle', 1]; },
+    boss(e, sp, dt) {
+      const d = Math.hypot(rig.position.x - e.root.position.x, rig.position.z - e.root.position.z);
+      e.t -= dt;
+      if (e.cur === 'attack' && e.t > 0) return ['attack', 1];
+      if (sp > .15) return ['walk', Math.min(1.4, Math.max(.6, sp / 1.3))];
+      if (d < 22 && e.t <= 0 && e.A.attack && started && !state.ended) { e.t = (e.A.attack.getClip().duration || 2) * .95; return ['attack', 1]; }
+      if (e.t <= -4) e.t = rand(2, 6);
+      return ['idle', 1];
+    },
+    idle() { return ['idle', 1]; }
+  };
+  function tick(dt) {
+    if (dt <= 0) return;
+    for (const e of list) {
+      const r = e.root; if (!r.visible || !r.parent) continue;
+      r.getWorldPosition(_p); const sp = Math.hypot(_p.x - e.last.x, _p.z - e.last.z) / dt; e.last.copy(_p);
+      e.speed += (Math.min(sp, 8) - e.speed) * Math.min(1, dt * 6);
+      const [name, ts] = (pick[e.mode] || pick.idle)(e, e.speed, dt);
+      play(e, name, .25, ts);
+      const u = r.userData; e.wrap.position.z = u && u.hit > 0 ? -u.hit * 1.4 : 0;
+      e.mixer.update(u && u.dying >= 0 ? 0 : dt);
+    }
+  }
+  return { attach, tick, list };
+})();
+
 
 /* which rig gets which model; rigs waiting on a model are not baked so their parts can be swapped */
 const NPC_FILES = {
-  zombie_man: { url: 'npc/zm_rig.glb', anim: true, rotY: -Math.PI / 2, speed: .8, alt: 'npc/v1/zombie_man.glb' },
-  zombie_woman: { url: 'npc/zw_rig.glb', anim: true, rotY: -Math.PI / 2, speed: .9, alt: 'npc/v1/zombie_woman.glb' },
-  zombie_brute: { url: 'npc/zb.glb', rotY: -Math.PI / 2, alt: 'npc/v1/zombie_brute.glb' },
-  zombie_runner: { url: 'npc/zr.glb', rotY: -Math.PI / 2, alt: 'npc/v1/zombie_runner.glb' },
-  bride: { url: 'npc/br.glb', rotY: -Math.PI / 2, alt: 'npc/v1/bride.glb' },
-  witch: { url: 'npc/wi.glb', rotY: -Math.PI / 2, alt: 'npc/v1/witch.glb' },
-  pumpkin_king: { url: 'npc/pk.glb', rotY: -Math.PI / 2, alt: 'npc/v1/pumpkin_king.glb' },
-  ringmaster: { url: 'npc/rm.glb', rotY: -Math.PI / 2, alt: 'npc/v1/ringmaster.glb' },
+  zombie_man: { url: 'npc/m/zombie_man.glb', rig: true, anim: true, h: 1.8, alt: 'npc/v1/zombie_man.glb' },
+  zombie_woman: { url: 'npc/m/zombie_woman.glb', rig: true, anim: true, h: 1.66, alt: 'npc/v1/zombie_woman.glb' },
+  zombie_brute: { url: 'npc/m/zombie_brute.glb', rig: true, anim: true, h: 2.1, alt: 'npc/v1/zombie_brute.glb' },
+  zombie_runner: { url: 'npc/m/zombie_man.glb', rig: true, anim: true, h: 1.76, alt: 'npc/v1/zombie_runner.glb' },
+  bride: { url: 'npc/m/bride.glb', rig: true, anim: true, h: 1.7, alt: 'npc/v1/bride.glb' },
+  witch: { url: 'npc/m/witch.glb', rig: true, anim: true, h: 1.75, alt: 'npc/v1/witch.glb' },
+  pumpkin_king: { url: 'npc/m/pumpkin_king.glb', rig: true, anim: true, h: 2.35, alt: 'npc/v1/pumpkin_king.glb' },
+  ringmaster: { url: 'npc/m/ringmaster.glb', rig: true, anim: true, h: 1.88, alt: 'npc/v1/ringmaster.glb' },
   dancer_lady: { url: 'npc/dancer_lady.glb', rotY: 0 }
 };
 const NPC_JOBS = {};
@@ -4542,20 +4657,26 @@ zombies.forEach(z => {
   const key = u.kind === 'crawler' ? null : u.kind === 'brute' ? 'zombie_brute' : u.kind === 'ghoul' ? (u.female ? 'dancer_lady' : null) : u.female ? 'zombie_woman' : u.kind === 'runner' ? 'zombie_runner' : 'zombie_man';
   if (!key) { bakeRig(z, rigBounds(u)); return; }
   const tint = rand(.82, 1.05);
-  addJob(key, (m, gltf, f) => f.anim ? NPC.applyAnimated(gltf, z, p, { rotY: f.rotY, clipSpeed: f.speed, tint }) : NPC.applyStatic(key, m, z, p, { tint }), () => bakeRig(z, rigBounds(u)));
+  addJob(key, (m, gltf, f) => f.rig ? (NPC.hideBody(z, p), RIGS.attach(gltf, z, { h: f.h * rand(.95, 1.05), mode: 'zombie', tint })) : f.anim ? NPC.applyAnimated(gltf, z, p, { rotY: f.rotY, clipSpeed: f.speed, tint }) : NPC.applyStatic(key, m, z, p, { tint }), () => bakeRig(z, rigBounds(u)));
 });
 {
   const vb = f => () => bakeRig(f, [...rigBounds(f.userData.parts), f.userData.cane]);
-  addJob('bride', m => {
+  const rigOr = (f, gltf, root, parts, o, fallback) => {
+    if (f && f.rig) { NPC.hideBody(root, parts); return RIGS.attach(gltf, root, Object.assign({ h: f.h }, o)); }
+    return fallback();
+  };
+  addJob('bride', (m, gltf, f) => {
+    if (f && f.rig) { const e = rigOr(f, gltf, bride, bride.userData.parts, { mode: 'idle', ghost: .9 }); e.model.traverse(c => { if (c.isMesh) { bride.userData.mats.push(c.material); bride.userData.base.push(.9); } }); return; }
     const bm = NPC.applyStatic('bride', m, bride, bride.userData.parts, { modelPose: true, mat: new THREE.MeshStandardMaterial({ roughness: .75, emissive: 0x5a8aa0, emissiveIntensity: .3, transparent: true, opacity: .92, side: THREE.DoubleSide }) });
     bride.userData.mats.push(bm.material); bride.userData.base.push(.92);
   }, vb(bride));
-  witches.forEach((w, i) => addJob('witch', m => NPC.applyStatic('witch', m, w, w.userData.parts, { tint: [1, .9, .8][i] || 1 }), vb(w)));
-  addJob('pumpkin_king', m => {
+  witches.forEach((w, i) => addJob('witch', (m, gltf, f) => rigOr(f, gltf, w, w.userData.parts, { mode: 'boss', tint: [1, .9, .8][i] || 1, h: f && f.h * [1, .96, 1.03][i] }, () => NPC.applyStatic('witch', m, w, w.userData.parts, { tint: [1, .9, .8][i] || 1 })), vb(w)));
+  addJob('pumpkin_king', (m, gltf, f) => {
+    if (f && f.rig) { const u = pumpkinKing.userData; rigOr(f, gltf, pumpkinKing, u.parts, { mode: 'boss' }); u.pk.traverse(c => { if (c.isMesh) c.visible = false; }); if (u.scythe) u.scythe.visible = false; return; }
     const u = pumpkinKing.userData; NPC.applyStatic('pumpkin_king', m, pumpkinKing, u.parts, { keep: [u.scythe, u.pk] });
     u.pk.traverse(c => { if (c.isMesh) c.visible = false; }); u.pk.parent.children.forEach(c => { if (c.isMesh) c.visible = false; });
   }, vb(pumpkinKing));
-  addJob('ringmaster', m => NPC.applyStatic('ringmaster', m, ringmasterFig, ringmasterFig.userData.parts, { modelPose: true }), vb(ringmasterFig));
+  addJob('ringmaster', (m, gltf, f) => rigOr(f, gltf, ringmasterFig, ringmasterFig.userData.parts, { mode: 'boss' }, () => NPC.applyStatic('ringmaster', m, ringmasterFig, ringmasterFig.userData.parts, { modelPose: true })), vb(ringmasterFig));
   for (const d of B.dancers) {
     const bk = () => bakeRig(d.g, [...rigBounds(d.g.userData.parts), d.mask]);
     if (!d.female || LITE) { bk(); continue; }
@@ -4754,7 +4875,7 @@ const MP = (() => {
       a.lamp = glow(0xffd9a0, .5, .9); a.lamp.position.set(.27, 1, .2); a.g.add(a.lamp);
       a.tag = label('', 100); a.tag.position.y = 2.2; a.g.add(a.tag); scene.add(a.g); S.avatars.set(p.peer, a);
     }
-    if (a.role !== r && heroModels[r]) { if (a.body) a.g.remove(a.body); a.body = heroModels[r].children[0].clone(); a.g.add(a.body); a.role = r; }
+    if (a.role !== r && heroModels[r]) { if (a.body) a.g.remove(a.body); if (heroGltf[r]) { const e = RIGS.attach(heroGltf[r], a.g, { h: HEROES[r].h, mode: 'hero' }); a.body = e.wrap; } else { a.body = heroModels[r].children[0].clone(); a.g.add(a.body); } a.role = r; }
     if (!a.body && !a.stub) { a.stub = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CylinderGeometry(.22, .22, 1.7, 10) : new THREE.CylinderGeometry(.22, .22, 1.7, 10), new THREE.MeshStandardMaterial({ color: 0x40362c })); a.stub.position.y = .85; a.g.add(a.stub); }
     if (a.body && a.stub) { a.g.remove(a.stub); a.stub = null; }
     const nm = nameOf(p), hp = +p.presence.hp || 0;
