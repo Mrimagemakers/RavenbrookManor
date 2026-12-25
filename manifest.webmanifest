@@ -1,0 +1,17 @@
+{
+  "name": "Ravenbrook Manor: The Clocktower Curse",
+  "short_name": "Ravenbrook Manor",
+  "description": "A VR survival-horror game from the Halloween Haunts coloring book by Darnell Clark.",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#07090a",
+  "theme_color": "#07090a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "quest-icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "quest-icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
