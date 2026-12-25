@@ -62,7 +62,7 @@ horror, survival horror, zombies, ghosts, haunted house, halloween, escape room,
 | sq-feature.png | Optional homepage feature request | 2048×500 |
 | screenshots/*.png | Screenshots | 1920×1080 |
 
-**Trailer:** upload RavenbrookManor-Trailer-1080p.mp4 to YouTube (unlisted is fine) and paste the link into the listing.
+**Trailer:** upload RavenbrookManor-Trailer-1080p.mp4 to YouTube (unlisted is fine) and paste the link into the listing. A web copy also plays on the title screen and lives at https://mrimagemakers.github.io/RavenbrookManor/trailer/RavenbrookManor-Trailer.mp4
 
 ## Download URL
 **APK link:** https://mrimagemakers.github.io/RavenbrookManor/downloads/RavenbrookManor-1.0.0-sidequest.apk

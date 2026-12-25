@@ -3,7 +3,7 @@
   <script src="pengame-tv.js"></script>
   <!-- PenGame sign-in gate: does nothing until switched on at pengamepublishing.com.
        Skipped inside the paid Meta Horizon Store app (Meta handles that purchase). -->
-  <script>(function(){var pkg=/^android-app:\/\/com\.pengamepublishing\.ravenbrookmanor\/?$/;var app=false;try{app=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;}catch(e){}var meta=pkg.test(document.referrer)||(app&&/[?&]store=metaquest(&|$)/.test(location.search));try{if(meta)sessionStorage.setItem('rb-store','meta');else meta=sessionStorage.getItem('rb-store')==='meta';}catch(e){}window.RB_STORE=meta?'meta':'';if(!meta)document.write('<script src="https://pengamepublishing.com/pengame-gate.js" data-item="ravenbrook"><\/script>');})();</script>
+  <script>(function(){var pkg=/^android-app:\/\/com\.pengamepublishing\.ravenbrookmanor\/?$/;var app=false;try{app=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;}catch(e){}var meta=pkg.test(document.referrer)||(app&&/[?&]store=metaquest(&|$)/.test(location.search));try{if(meta)sessionStorage.setItem('rb-store','meta');else meta=sessionStorage.getItem('rb-store')==='meta';}catch(e){}window.RB_STORE=meta?'meta':'';if(!meta){var g=document.createElement('script');g.src='https://pengamepublishing.com/pengame-gate.js';g.async=false;g.setAttribute('data-item','ravenbrook');document.head.appendChild(g);}})();</script>
   <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="quest-icons/icon-192.png"><link rel="apple-touch-icon" href="quest-icons/icon-192.png"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ravenbrook Manor: The Clocktower Curse. A web and VR horror game from the Halloween Haunts coloring book by Darnell Clark."><meta property="og:title" content="Ravenbrook Manor: The Clocktower Curse"><meta name="theme-color" content="#07090a"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#narrCap{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;width:min(680px,calc(100vw - 32px));text-align:center;font-family:var(--body);font-style:italic;font-size:1.06rem;line-height:1.4;color:var(--bone);background:linear-gradient(90deg,transparent,rgba(5,7,8,.78) 12%,rgba(5,7,8,.78) 88%,transparent);padding:10px 34px;pointer-events:none;text-shadow:0 1px 2px #000}
 .btn.esc{border-color:rgba(255,63,164,.6);color:#ff7ac0;box-shadow:0 0 18px rgba(255,63,164,.18) inset}
 .btn.esc:hover{border-color:#ff3fa4;color:#ffd0e8}
@@ -557,6 +557,7 @@ body[data-input="touch"] #crosshair{width:12px;height:12px;margin:-6px 0 0 -6px}
     <div class="actions">
       <button class="btn primary" id="playBtn" type="button">Enter Ravenbrook</button>
       <button class="btn esc" id="escBtn" type="button">Escape from Ravenbrook</button>
+      <button class="btn" id="trailerBtn" type="button">Watch the trailer</button>
       <button class="btn" id="guideBtn" type="button">How to play</button>
       <button class="btn" id="vrBtn" type="button" disabled>Checking VR…</button>
       <button class="btn" id="cbBtn" type="button" hidden>Phone VR viewer</button>
@@ -5895,4 +5896,15 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { si
 })();
 </script>
 
+<div class="overlay" id="trailerBox" hidden role="dialog" aria-modal="true" aria-label="Ravenbrook Manor trailer" style="z-index:60;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:3vmin">
+  <div style="position:relative;width:min(1280px,100%)">
+    <video id="trailerVid" controls playsinline preload="none" poster="trailer/poster.jpg" style="width:100%;max-height:calc(100vh - 110px);display:block;border:1px solid #3a2a20;background:#000"><source src="trailer/RavenbrookManor-Trailer.mp4" type="video/mp4"></video>
+    <button class="btn" id="trailerClose" type="button" style="margin-top:12px">Close</button>
+  </div>
+</div>
+<script>(function(){var box=document.getElementById('trailerBox'),v=document.getElementById('trailerVid');
+function open(){box.hidden=false;box.style.display='flex';try{v.currentTime=0;v.play();}catch(e){}}
+function close(){try{v.pause();}catch(e){}box.hidden=true;box.style.display='none';var b=document.getElementById('trailerBtn');if(b)b.focus();}
+box.style.display='none';document.getElementById('trailerBtn').addEventListener('click',open);document.getElementById('trailerClose').addEventListener('click',close);
+box.addEventListener('click',function(e){if(e.target===box)close();});document.addEventListener('keydown',function(e){if(!box.hidden&&e.key==='Escape'){e.stopPropagation();close();}},true);})();</script>
 </body></html>
