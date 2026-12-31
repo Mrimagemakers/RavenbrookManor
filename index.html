@@ -644,7 +644,8 @@ body[data-input="touch"] #crosshair{width:12px;height:12px;margin:-6px 0 0 -6px}
       <p class="section-label">Settings</p>
       <div class="settings">
         <label for="setSens">Look sensitivity <span class="rng"><input type="range" id="setSens" min="0.4" max="2.2" step="0.1"><output id="sensOut">1.0×</output></span></label>
-        <label for="setGfx">Graphics <select id="setGfx"><option value="ultra">Ultra</option><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Low (phones, headsets)</option></select></label>
+        <label for="setGfx">Graphics <select id="setGfx"><option value="cinematic">Cinematic (trailers, screenshots)</option><option value="ultra">Ultra (gaming PCs)</option><option value="high">High</option><option value="balanced">Balanced (Quest 3, laptops)</option><option value="low">Performance (phones, Quest 2)</option></select></label>
+        <label for="setWeather">Weather <select id="setWeather"><option value="storm">Storm: rain and lightning</option><option value="rain">Rain</option><option value="clear">Clear night</option></select></label>
         <label for="setSize">Touch button size <select id="setSize"><option value="0.85">Small</option><option value="1">Medium</option><option value="1.2">Large</option></select></label>
         <p class="gfx-note" id="gfxNote" hidden>Reload the page to fully switch the lighting for this setting.</p>
         <label class="chk" for="setInvert"><input type="checkbox" id="setInvert"> Invert look up and down</label>
@@ -815,6 +816,8 @@ body[data-input="touch"] #crosshair{width:12px;height:12px;margin:-6px 0 0 -6px}
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
+<script src="lib/libs/meshopt_decoder.js"></script>
+<script>(function(){var G=THREE.GLTFLoader;if(!G)return;THREE.GLTFLoader=function(m){var l=new G(m);try{if(window.MeshoptDecoder&&typeof WebAssembly==='object')l.setMeshoptDecoder(window.MeshoptDecoder);}catch(e){}return l;};THREE.GLTFLoader.prototype=G.prototype;})();</script>
 <script>
 (() => {
 'use strict';
@@ -829,7 +832,8 @@ const store = {
 
 /* ================= renderer ================= */
 const IS_QUEST = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent);
-const LITE = (() => { const g = (store.get('rb-settings', {}) || {}).gfx; return g ? g === 'low' : (IS_QUEST || matchMedia('(pointer:coarse)').matches); })();
+const QUEST_NEW = IS_QUEST && /Quest 3|Quest Pro/i.test(navigator.userAgent);
+const LITE = (() => { const g = (store.get('rb-settings', {}) || {}).gfx; return g ? (g === 'low' || (IS_QUEST && g === 'balanced')) : (IS_QUEST || matchMedia('(pointer:coarse)').matches); })();
 const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -1286,8 +1290,9 @@ for (let z = 12; z > -26; z -= 9) for (const sx of [-3.2, 3.2]) {
 }
 
 /* ================= trees ================= */
+const TREES = [];
 function makeTree(x, z, s) {
-  const grp = new THREE.Group();
+  const grp = new THREE.Group(); TREES.push(grp);
   const branch = (parent, len, rad, depth) => {
     const geo = new THREE.CylinderGeometry(rad * .5, rad, len, 5); geo.translate(0, len / 2, 0);
     const m = new THREE.Mesh(geo, barkMat); m.castShadow = true; parent.add(m);
@@ -2366,7 +2371,7 @@ B.dancers = []; B.pairs = [];
     const pair = new THREE.Group(); scene.add(pair);
     B.pairs.push({ pair, a: p / 6 * Math.PI * 2, r: p % 2 ? 6.3 : 3.6 });
     for (const female of [false, true]) {
-      const mat = new THREE.MeshStandardMaterial({ color: 0xdfeef5, emissive: 0x9fd0e0, emissiveIntensity: .6, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xdfeef5, emissive: 0x9fd0e0, emissiveIntensity: .34, transparent: true, opacity: .36, depthWrite: false, side: THREE.DoubleSide });
       const d = V.dancer(female, mat);
       d.position.x = female ? .26 : -.26; d.rotation.y = female ? -Math.PI / 2 : Math.PI / 2; d.scale.setScalar(female ? .95 : 1); pair.add(d);
       const idx = B.dancers.length, ghoul = GHOULS.includes(idx);
@@ -3612,7 +3617,7 @@ function renderBoardList() {
 }
 
 /* ================= input: keyboard & mouse, touch, game controllers, VR ================= */
-const settings = Object.assign({ sens: 1, invert: false, echoToggle: false, lefty: false, vibe: true, aimAssist: true, size: 1, gfx: LITE ? 'low' : 'ultra', vol: .8, scare: 'full', noFlash: false, lowGore: false, captions: false, vignette: IS_QUEST, breaks: true }, store.get('rb-settings', {}));
+const settings = Object.assign({ sens: 1, invert: false, echoToggle: false, lefty: false, vibe: true, aimAssist: true, size: 1, gfx: LITE ? (QUEST_NEW ? 'balanced' : 'low') : 'ultra', weather: 'storm', vol: .8, scare: 'full', noFlash: false, lowGore: false, captions: false, vignette: IS_QUEST, breaks: true }, store.get('rb-settings', {}));
 const inv = () => settings.invert ? -1 : 1;
 let inputMode = matchMedia('(pointer:coarse)').matches ? 'touch' : 'kbm';
 let locked = false;
@@ -3641,11 +3646,13 @@ function applySettings() {
   $('#setLefty').checked = settings.lefty; $('#setVibe').checked = settings.vibe; $('#setAim').checked = settings.aimAssist !== false; $('#setNarr').checked = settings.narrator !== false; $('#setSize').value = String(settings.size); $('#setGfx').value = settings.gfx;
   applyGraphics();
   $('#setVol').value = settings.vol; $('#volOut').textContent = Math.round(settings.vol * 100) + '%';
-  $('#setScare').value = settings.scare; $('#setFlash').checked = settings.noFlash; $('#setGore').checked = settings.lowGore;
+  $('#setWeather').value = settings.weather || 'storm'; $('#setScare').value = settings.scare; $('#setFlash').checked = settings.noFlash; $('#setGore').checked = settings.lowGore;
   $('#setCap').checked = settings.captions; $('#setVig').checked = settings.vignette; $('#setBreak').checked = settings.breaks;
   document.body.classList.toggle('noflash', settings.noFlash); document.body.classList.toggle('lowgore', settings.lowGore); document.body.classList.toggle('vig', settings.vignette);
   Audio.applyLevels && Audio.applyLevels();
 }
+function GFXU() { return settings.gfx === 'ultra' || settings.gfx === 'cinematic'; }
+function gfxPR() { const g = settings.gfx, dpr = window.devicePixelRatio || 1; return g === 'cinematic' ? Math.min(Math.max(dpr, 1.5), 2.5) : g === 'ultra' ? Math.min(dpr, 2) : g === 'high' ? Math.min(dpr, 1.75) : g === 'balanced' ? Math.min(dpr, 1.25) : 1; }
 function saveSettings() { store.set('rb-settings', settings); applySettings(); }
 $('#setSens').addEventListener('input', e => { settings.sens = +e.target.value; saveSettings(); });
 $('#setInvert').addEventListener('change', e => { settings.invert = e.target.checked; saveSettings(); });
@@ -3656,6 +3663,7 @@ $('#setAim').addEventListener('change', e => { settings.aimAssist = e.target.che
 $('#setNarr').addEventListener('change', e => { settings.narrator = e.target.checked; saveSettings(); if (!e.target.checked) try { NARR.stop(); } catch (er) {} });
 $('#setSize').addEventListener('change', e => { settings.size = +e.target.value; saveSettings(); });
 $('#setGfx').addEventListener('change', e => { settings.gfx = e.target.value; saveSettings(); });
+$('#setWeather').addEventListener('change', e => { settings.weather = e.target.value; saveSettings(); });
 $('#setVol').addEventListener('input', e => { settings.vol = +e.target.value; saveSettings(); });
 $('#setScare').addEventListener('change', e => { settings.scare = e.target.value; saveSettings(); });
 $('#setFlash').addEventListener('change', e => { settings.noFlash = e.target.checked; saveSettings(); });
@@ -3677,8 +3685,8 @@ $('#clearData').addEventListener('click', e => {
 let shadowEvery = 2;
 function applyGraphics() {
   const xr = renderer.xr.isPresenting, g = settings.gfx, dpr = window.devicePixelRatio || 1;
-  if (!xr) { renderer.setPixelRatio(g === 'ultra' ? Math.min(dpr, 2) : g === 'high' ? Math.min(dpr, 1.75) : g === 'balanced' ? Math.min(dpr, 1.25) : 1); renderer.setSize(innerWidth, innerHeight, false); }
-  shadowEvery = xr ? 1e9 : g === 'ultra' ? 1 : g === 'high' ? 2 : 4;
+  if (!xr) { renderer.setPixelRatio(gfxPR() * (window.RB_PRS || 1)); renderer.setSize(innerWidth, innerHeight, false); }
+  shadowEvery = xr ? 1e9 : (g === 'ultra' || g === 'cinematic') ? 1 : g === 'high' ? 2 : 4;
   fogLayers.forEach(f => f.m.visible = !LITE && g !== 'low' && !xr);
   const n = $('#gfxNote'); if (n) n.hidden = (g === 'low') === LITE;
   try { ULTRA.applyLevel(); } catch (e) {}
@@ -4015,6 +4023,7 @@ const tmpDir = new V3();
 function ambient(dt) {
   skyUniforms.uTime.value = T; sky.position.copy(camera.getWorldPosition(_skyP));
   storm.next -= dt;
+  if (storm.next <= 0 && (settings.weather || 'storm') !== 'storm') storm.next = 4;
   if (storm.next <= 0) { storm.seq = settings.noFlash ? [] : [0, .45]; storm.t = 0; storm.next = rand(9, 22); setTimeout(() => Audio.thunder && Audio.thunder(), rand(900, 2200)); }
   if (storm.seq.length) { storm.t += dt; while (storm.seq.length && storm.t >= storm.seq[0]) { storm.seq.shift(); skyUniforms.uFlash.value = rand(.55, .8); } }
   skyUniforms.uFlash.value *= Math.pow(.004, dt);
@@ -4456,6 +4465,7 @@ function frame() {
     VRPAUSE.poll();
     NEON.tick(dt);
     ULTRA.tick(dt);
+    try { NEXTGEN.tick(dt); } catch (e) { if (!window.__ngErr) { window.__ngErr = 1; console.warn('nextgen', e); } }
   } catch (e) {
     if (frameErr++ < 3) { console.error('Ravenbrook frame error', e); try { vrPanel.flash('Recovered from an error'); } catch (e2) {} }
   }
@@ -5083,6 +5093,7 @@ const MP = (() => {
 /* ================= Ravenbrook look: PBR surfaces, three-point light with IBL, soft following shadows,
    ground-hugging fog, dust and embers, and a post chain (SSAO, bloom, ACES grade, SMAA).
    Computers get everything; headsets, phones and TVs keep a lighter path so they stay smooth. */
+const WETU = { amt: { value: 1 }, time: { value: 0 } };
 const ULTRA = (() => {
   const tl = new THREE.TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const FULL = !LITE;
@@ -5099,10 +5110,10 @@ const ULTRA = (() => {
     mat.envMapIntensity = o.env != null ? o.env : 1;
     mat.extensions = Object.assign(mat.extensions || {}, { derivatives: true });
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { tpMap: { value: T.c }, tpNor: { value: T.n || T.c }, tpDat: { value: T.d || T.c }, tpScale: { value: o.scale }, tpBump: { value: o.bump }, tpMacro: { value: o.macro || 0 } });
+      Object.assign(sh.uniforms, { tpMap: { value: T.c }, tpNor: { value: T.n || T.c }, tpDat: { value: T.d || T.c }, tpScale: { value: o.scale }, tpBump: { value: o.bump }, tpMacro: { value: o.macro || 0 }, tpWetAmt: WETU.amt, tpTime: WETU.time });
       sh.vertexShader = 'varying vec3 vTpPos;\nvarying vec3 vTpN;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n{ vec4 tpw = vec4(transformed, 1.0); vec3 tpn = objectNormal;\n#ifdef USE_INSTANCING\n tpw = instanceMatrix * tpw; tpn = mat3(instanceMatrix) * tpn;\n#endif\n vTpPos = (modelMatrix * tpw).xyz; vTpN = normalize(mat3(modelMatrix) * tpn); }');
-      sh.fragmentShader = (pbr ? '#define TP_PBR\n' : '') + (o.wet && FULL ? '#define TP_WET\n' : '') + 'uniform sampler2D tpMap, tpNor, tpDat;\nuniform float tpScale, tpBump, tpMacro;\nvarying vec3 vTpPos;\nvarying vec3 vTpN;\nfloat tpH = .5; float tpWetF = 0.; vec3 tpD = vec3(1., .8, .5); vec3 tpN0; vec3 tpB; vec2 tpUX, tpUY, tpUZ;\n' + sh.fragmentShader
+      sh.fragmentShader = (pbr ? '#define TP_PBR\n' : '') + (o.wet && FULL ? '#define TP_WET\n' : '') + 'uniform sampler2D tpMap, tpNor, tpDat;\nuniform float tpScale, tpBump, tpMacro, tpWetAmt, tpTime;\nvarying vec3 vTpPos;\nvarying vec3 vTpN;\nfloat tpH = .5; float tpWetF = 0.; vec3 tpD = vec3(1., .8, .5); vec3 tpN0; vec3 tpB; vec2 tpUX, tpUY, tpUZ;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `
           tpN0 = normalize(vTpN); tpB = pow(abs(tpN0), vec3(4.0)); tpB /= (tpB.x + tpB.y + tpB.z);
           tpUX = vTpPos.zy * tpScale; tpUY = vTpPos.xz * tpScale; tpUZ = vTpPos.xy * tpScale;
@@ -5120,6 +5131,7 @@ const ULTRA = (() => {
           #ifdef TP_WET
             tpWetF = smoothstep(.57, .66, texture2D(tpDat, vTpPos.xz * .031 + .21).b) * smoothstep(.7, .95, tpN0.y);
             tpWetF = max(tpWetF, smoothstep(.26, .1, tpH) * .3 * smoothstep(.7, .95, tpN0.y));
+            tpWetF = clamp(tpWetF * (.45 + tpWetAmt * .75) + tpWetAmt * .16 * smoothstep(.7, .95, tpN0.y) * smoothstep(.75, .35, tpH), 0., 1.);
             diffuseColor.rgb *= 1. - .5 * tpWetF;
           #endif`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -5140,7 +5152,16 @@ const ULTRA = (() => {
             vec3 wn = normalize(nX.zyx * tpB.x + nY.xzy * tpB.y + nZ.xyz * tpB.z);
             normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);
             #ifdef TP_WET
-              normal = normalize(mix(normal, normalize((viewMatrix * vec4(tpN0, 0.)).xyz), tpWetF * .9));
+              vec3 tpRip = tpN0;
+              if (tpWetAmt > .6 && tpWetF > .05) {
+                vec2 rp = vTpPos.xz * 2.4; vec2 rid = floor(rp); vec2 rf = fract(rp) - .5;
+                float rh = fract(sin(dot(rid, vec2(127.1, 311.7))) * 43758.5453);
+                float ph = fract(tpTime * (.9 + rh * .6) + rh);
+                vec2 rc = rf - (vec2(rh, fract(rh * 7.31)) - .5) * .5; float rd = length(rc);
+                float ring = sin((rd - ph * .45) * 70.) * (1. - ph) * exp(-abs(rd - ph * .45) * 30.);
+                tpRip = normalize(tpN0 + vec3(rc.x, 0., rc.y) / max(rd, .001) * ring * .55 * (tpWetAmt - .6) * 2.5);
+              }
+              normal = normalize(mix(normal, normalize((viewMatrix * vec4(tpRip, 0.)).xyz), tpWetF * .9));
             #endif
           }
           #else
@@ -5337,7 +5358,53 @@ const ULTRA = (() => {
         gl_FragColor = vec4(c, 1.);
       }`
   };
-  const FX = { comp: null, rt: null, ao: null, bloom: null, grade: null, smaa: null, loading: false, failed: false };
+  // moon light shafts: march toward the moon on screen, gathering open sky from the depth buffer
+  const RAYS = {
+    uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uSun: { value: new THREE.Vector2(.5, .8) }, uOn: { value: 0 }, uCol: { value: new THREE.Color(1., .72, .5) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse, tDepth; uniform vec2 uSun; uniform float uOn; uniform vec3 uCol; varying vec2 vUv;
+      void main(){
+        vec4 col = texture2D(tDiffuse, vUv);
+        if (uOn < .01) { gl_FragColor = col; return; }
+        vec2 dv = (uSun - vUv) / 28.; vec2 p = vUv; float acc = 0., w = 1.;
+        float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        p += dv * jit;
+        for (int i = 0; i < 28; i++) {
+          float sky = step(.99995, texture2D(tDepth, p).x);
+          float l = dot(texture2D(tDiffuse, p).rgb, vec3(.3, .5, .2));
+          acc += sky * smoothstep(.08, .6, l) * w; w *= .95; p += dv;
+        }
+        float fall = smoothstep(1.3, .0, length((vUv - uSun) * vec2(1.6, 1.)));
+        gl_FragColor = vec4(col.rgb + uCol * acc / 28. * uOn * fall * .9, col.a);
+      }`
+  };
+  // depth of field (title screen and Cinematic preset only, never in VR)
+  const DOF = {
+    uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uNear: { value: .1 }, uFar: { value: 600 }, uFocus: { value: 5 }, uAuto: { value: 0 }, uAmt: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse, tDepth; uniform float uNear, uFar, uFocus, uAuto, uAmt; uniform vec2 uRes; varying vec2 vUv;
+      float lin(float d){ return uNear * uFar / (uFar - d * (uFar - uNear)); }
+      void main(){
+        vec4 col = texture2D(tDiffuse, vUv);
+        if (uAmt < .01) { gl_FragColor = col; return; }
+        float focus = mix(uFocus, lin(texture2D(tDepth, vec2(.5, .48)).x), uAuto);
+        float z = lin(texture2D(tDepth, vUv).x);
+        float coc = clamp(abs(z - focus) / (z * .7 + 1.5), 0., 1.) * uAmt * 7.;
+        if (coc < .4) { gl_FragColor = col; return; }
+        vec2 px = 1. / uRes; vec3 acc = col.rgb; float wt = 1.;
+        for (int i = 0; i < 16; i++) {
+          float a = float(i) * 2.399963; float r = sqrt((float(i) + .5) / 16.) * coc;
+          vec2 o = vec2(cos(a), sin(a)) * r * px;
+          float zs = lin(texture2D(tDepth, vUv + o).x);
+          float k = zs < z - .5 ? clamp(abs(zs - focus) / (zs * .7 + 1.5) * uAmt * 7. / max(r, .01), 0., 1.) : 1.;
+          acc += texture2D(tDiffuse, vUv + o).rgb * k; wt += k;
+        }
+        gl_FragColor = vec4(acc / wt, col.a);
+      }`
+  };
+  const FX = { comp: null, rt: null, ao: null, rays: null, dof: null, bloom: null, grade: null, smaa: null, loading: false, failed: false };
   function buildComposer() {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const opts = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
@@ -5345,13 +5412,15 @@ const ULTRA = (() => {
     FX.rt.depthTexture = new THREE.DepthTexture(size.x, size.y); FX.rt.depthTexture.type = THREE.UnsignedIntType;
     const comp = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, opts));
     FX.ao = new THREE.ShaderPass(AO, 'tNone'); FX.ao.uniforms.tColor.value = FX.rt.texture; FX.ao.uniforms.tDepth.value = FX.rt.depthTexture; comp.addPass(FX.ao);
+    FX.rays = new THREE.ShaderPass(RAYS); FX.rays.uniforms.tDepth.value = FX.rt.depthTexture; comp.addPass(FX.rays);
+    FX.dof = new THREE.ShaderPass(DOF); FX.dof.uniforms.tDepth.value = FX.rt.depthTexture; comp.addPass(FX.dof);
     FX.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(size.x, size.y), .6, .55, .88); comp.addPass(FX.bloom);
     FX.grade = new THREE.ShaderPass(GRADE); comp.addPass(FX.grade);
     try { FX.smaa = new THREE.SMAAPass(size.x, size.y); comp.addPass(FX.smaa); } catch (e) { FX.smaa = null; }
     FX.comp = comp; resize();
   }
   const isTV = () => document.body.classList.contains('tv') || /SMART-TV|SmartTV|Tizen|Web0S|webOS|AFT|BRAVIA|GoogleTV|Android TV/i.test(navigator.userAgent);
-  function want() { return (settings.gfx === 'ultra' || settings.gfx === 'high') && FULL && !isTV() && !renderer.xr.isPresenting && !cbOn && !FX.failed; }
+  function want() { return (GFXU() || settings.gfx === 'high') && FULL && !isTV() && !renderer.xr.isPresenting && !cbOn && !FX.failed; }
   function ensure() {
     if (FX.comp || FX.loading || FX.failed || !want()) return;
     FX.loading = true;
@@ -5364,25 +5433,36 @@ const ULTRA = (() => {
     const s = renderer.getDrawingBufferSize(new THREE.Vector2());
     FX.rt.setSize(s.x, s.y); if (FX.rt.depthTexture) { FX.rt.depthTexture.image.width = s.x; FX.rt.depthTexture.image.height = s.y; }
     FX.comp.setPixelRatio(1); FX.comp.setSize(s.x, s.y);
-    FX.grade.uniforms.uRes.value.copy(s); FX.ao.uniforms.uRes.value.copy(s);
+    FX.grade.uniforms.uRes.value.copy(s); FX.ao.uniforms.uRes.value.copy(s); if (FX.dof) FX.dof.uniforms.uRes.value.copy(s);
   }
   addEventListener('resize', () => setTimeout(resize, 0));
-  let hurtV = 0;
+  let hurtV = 0; const _mp = new THREE.Vector3(), _cp = new THREE.Vector3(), _fp = new THREE.Vector3(), _hp = new THREE.Vector3();
   function render(dt) {
     if (!want()) { if (renderer.toneMapping !== THREE.ACESFilmicToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping; return false; }
     ensure(); if (!FX.comp) return false;
     if (renderer.toneMapping !== THREE.NoToneMapping) renderer.toneMapping = THREE.NoToneMapping;
-    const a = FX.ao.uniforms; a.uOn.value = settings.gfx === 'ultra' ? 1 : 0; a.uProj.value.copy(camera.projectionMatrix); a.uInvProj.value.copy(camera.projectionMatrixInverse);
+    const a = FX.ao.uniforms; a.uOn.value = GFXU() ? 1 : 0; a.uProj.value.copy(camera.projectionMatrix); a.uInvProj.value.copy(camera.projectionMatrixInverse);
     const g = FX.grade.uniforms; g.uTime.value += dt;
     g.uEcho.value += ((state.echoOn ? 1 : 0) - g.uEcho.value) * Math.min(1, dt * 5);
     hurtV = Math.max(hurtV * Math.pow(.2, dt), parseFloat(ui.hurt.style.opacity) || 0); g.uHurt.value = settings.lowGore ? 0 : hurtV * .35;
     FX.bloom.strength = settings.noFlash ? .35 : .6;
+    { // moon shafts on High and up, strongest on Cinematic
+      const r = FX.rays.uniforms, mp = _mp.copy(skyUniforms.uMoonDir.value).multiplyScalar(500).add(camera.getWorldPosition(_cp)).project(camera);
+      const front = mp.z < 1 && Math.abs(mp.x) < 1.6 && Math.abs(mp.y) < 1.6;
+      const want = front ? (settings.gfx === 'cinematic' ? 1 : GFXU() ? .8 : .55) * (state.echoOn ? .4 : 1) : 0;
+      r.uOn.value += (want - r.uOn.value) * Math.min(1, dt * 4); r.uSun.value.set(mp.x * .5 + .5, mp.y * .5 + .5);
+      const d = FX.dof.uniforms, cine = settings.gfx === 'cinematic', title = !state.playing;
+      d.uNear.value = camera.near; d.uFar.value = camera.far;
+      const amt = cine ? (title ? .75 : .45) : title ? .45 : 0; d.uAmt.value += (amt - d.uAmt.value) * Math.min(1, dt * 3);
+      d.uAuto.value = title ? 0 : 1;
+      if (title) { let n = 0; _fp.set(0, 0, 0); for (const k in heroModels) { const g = heroModels[k]; if (g && g.visible) { _fp.add(g.getWorldPosition(_hp)); n++; } } d.uFocus.value = n ? _fp.multiplyScalar(1 / n).distanceTo(_cp) : 8; }
+    }
     renderer.setRenderTarget(FX.rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
     FX.comp.render(dt);
     return true;
   }
   function applyLevel() {
-    const u = settings.gfx === 'ultra';
+    const u = GFXU();
     document.body.classList.toggle('ultra', u);
     const wantSize = u && FULL ? 4096 : 2048;
     if (moonLight.shadow.mapSize.x !== wantSize) { moonLight.shadow.mapSize.set(wantSize, wantSize); if (moonLight.shadow.map) { moonLight.shadow.map.dispose(); moonLight.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
@@ -5857,6 +5937,197 @@ const NARR = (() => {
   return { play, board, boss, stop, LINES };
 })();
 
+
+/* ================= next-gen atmosphere: rain, ripples, wind, leaves, lamp shafts, adaptive resolution ================= */
+const NEXTGEN = (() => {
+  const Q = () => settings.gfx || 'ultra';
+  const tier = () => ({ low: 0, balanced: 1, high: 2, ultra: 3, cinematic: 4 })[Q()] ?? 3;
+  const weather = () => settings.weather || 'storm';
+  const rainAmtWant = () => weather() === 'clear' ? 0 : weather() === 'rain' ? .7 : 1;
+  let rainAmt = rainAmtWant(), wind = 1, gust = 0, gustT = 4;
+
+  /* --- rain: GPU-animated streaks in a box that follows the camera --- */
+  const RN = 9000, rg = new THREE.BufferGeometry();
+  { const pos = new Float32Array(RN * 6), seed = new Float32Array(RN * 8);
+    for (let i = 0; i < RN; i++) { const s = [Math.random(), Math.random(), Math.random(), Math.random()]; for (let k = 0; k < 2; k++) { seed.set(s, (i * 2 + k) * 4); pos[(i * 2 + k) * 3 + 1] = k; } }
+    rg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); rg.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
+    rg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); }
+  const rainU = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uAmt: { value: 1 }, uFrac: { value: 1 }, uWind: { value: new THREE.Vector2(1.2, .3) }, uFlash: { value: 0 } };
+  const rainMat = new THREE.ShaderMaterial({
+    uniforms: rainU, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `
+      attribute vec4 seed; uniform float uTime, uAmt, uFrac; uniform vec3 uCam; uniform vec2 uWind; varying float vA;
+      void main(){
+        const float B = 30., H = 18.;
+        float fall = 9. + seed.w * 4.;
+        float y = mod(seed.y * H - uTime * fall, H);
+        vec3 p = vec3(uCam.x + (fract((seed.x * B - uCam.x) / B) - .5) * B, uCam.y - H * .42 + y, uCam.z + (fract((seed.z * B - uCam.z) / B) - .5) * B);
+        float len = .35 + seed.w * .35;
+        p.xz += uWind * (y / fall);
+        p += position.y * vec3(uWind.x / fall * len, len, uWind.y / fall * len);
+        float d = length(p.xz - uCam.xz);
+        vA = (fract(seed.x * 7.13 + seed.z * 3.1) < uFrac ? 1. : 0.) * uAmt * smoothstep(15., 3., d) * smoothstep(.6, 2.2, d) * (.2 + .8 * position.y);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: `uniform float uFlash; varying float vA; void main(){ if (vA < .01) discard; gl_FragColor = vec4(vec3(.5, .58, .7) + uFlash * .8, vA * .24); }`
+  });
+  const rain = new THREE.LineSegments(rg, rainMat); rain.frustumCulled = false; rain.renderOrder = 5; scene.add(rain);
+
+  /* --- splashes on the ground near the player --- */
+  const SN = 260, sp = new Float32Array(SN * 3), sl = new Float32Array(SN), sv = new Float32Array(SN);
+  for (let i = 0; i < SN; i++) { sl[i] = Math.random(); sv[i] = .9 + Math.random() * 1.4; sp[i * 3 + 1] = -999; }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('life', new THREE.BufferAttribute(sl, 1));
+  sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  const splashMat = new THREE.ShaderMaterial({
+    uniforms: { uAmt: { value: 1 }, uScale: { value: 400 } }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `attribute float life; uniform float uScale; varying float vL; void main(){ vL = life; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = uScale * (.04 + life * .1) / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uAmt; varying float vL; void main(){ vec2 c = gl_PointCoord * 2. - 1.; c.y *= 2.2; float r = length(c); float ring = smoothstep(.2, 0., abs(r - .75)) * (1. - vL); if (ring < .02) discard; gl_FragColor = vec4(.7, .78, .9, ring * .5 * uAmt); }`
+  });
+  const splash = new THREE.Points(sg, splashMat); splash.frustumCulled = false; splash.renderOrder = 4; scene.add(splash);
+
+  /* --- falling leaves (autumn), instanced, animated on the GPU --- */
+  const LN = 320, leafGeo = new THREE.PlaneGeometry(.11, .08);
+  const lseed = new Float32Array(LN * 4); for (let i = 0; i < LN * 4; i++) lseed[i] = Math.random();
+  leafGeo.setAttribute('seed', new THREE.InstancedBufferAttribute(lseed, 4));
+  const leafU = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2(1, .3) }, uLight: { value: 1 } };
+  const leafMat = new THREE.ShaderMaterial({
+    uniforms: leafU, side: THREE.DoubleSide, transparent: true, depthWrite: true, fog: false,
+    vertexShader: `
+      attribute vec4 seed; uniform float uTime; uniform vec3 uCam; uniform vec2 uWind; varying vec3 vC; varying float vA; varying vec2 vUv;
+      mat3 rot(vec3 a){ float cx=cos(a.x),sx=sin(a.x),cy=cos(a.y),sy=sin(a.y),cz=cos(a.z),sz=sin(a.z);
+        return mat3(cy*cz, cy*sz, -sy, sx*sy*cz-cx*sz, sx*sy*sz+cx*cz, sx*cy, cx*sy*cz+sx*sz, cx*sy*sz-sx*cz, cx*cy); }
+      void main(){
+        const float B = 34., H = 11.;
+        float t = uTime * (.55 + seed.w * .35);
+        float y = mod(seed.y * H - t, H);
+        vec3 c = vec3(uCam.x + (fract((seed.x * B - uCam.x - uWind.x * uTime * .5) / B) - .5) * B, uCam.y - 1.8 + y, uCam.z + (fract((seed.z * B - uCam.z - uWind.y * uTime * .5) / B) - .5) * B);
+        c.x += sin(t * 2.1 + seed.z * 9.) * .6; c.z += cos(t * 1.7 + seed.x * 7.) * .5;
+        vec3 p = rot(vec3(t * 2.3 + seed.x * 6., t * 1.4 + seed.y * 6., t * 1.9 + seed.z * 6.)) * position;
+        p.x *= .7 + seed.w * .6;
+        vec3 cols[4]; cols[0] = vec3(.55, .2, .05); cols[1] = vec3(.45, .3, .08); cols[2] = vec3(.38, .08, .05); cols[3] = vec3(.3, .22, .1);
+        vC = cols[int(seed.w * 3.99)]; vUv = uv;
+        float d = length(c - uCam); vA = smoothstep(17., 6., d) * smoothstep(.0, .6, d);
+        gl_Position = projectionMatrix * viewMatrix * vec4(c + p, 1.);
+      }`,
+    fragmentShader: `uniform float uLight; varying vec3 vC; varying float vA; varying vec2 vUv; void main(){ vec2 q = vUv - .5; if (vA < .02 || dot(q * vec2(1., 1.4), q * vec2(1., 1.4)) > .25) discard; gl_FragColor = vec4(vC * uLight, vA); }`
+  });
+  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, LN); leaves.frustumCulled = false; leaves.renderOrder = 3;
+  { const m = new THREE.Matrix4(); for (let i = 0; i < LN; i++) leaves.setMatrixAt(i, m); }
+  scene.add(leaves);
+
+  /* --- light shafts under the street lamps --- */
+  const shafts = [];
+  const shaftMat = new THREE.ShaderMaterial({
+    uniforms: { uI: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: `varying float vH; varying float vF; void main(){ vH = uv.y; vec3 n = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vF = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uI; varying float vH; varying float vF; void main(){ float a = pow(vF, 1.5) * smoothstep(0., .85, vH) * (1. - smoothstep(.92, 1., vH) * .5) * .2 * uI; gl_FragColor = vec4(vec3(1., .62, .32) * a, 1.); }`
+  });
+  function buildShafts() {
+    const seen = [];
+    for (const f of flicker) {
+      const o = f.s; if (!o || !o.getWorldPosition) continue;
+      const w = o.getWorldPosition(new THREE.Vector3()); const g = gh(w.x, w.z);
+      if (w.y - g < 2.2 || w.y - g > 7) continue;
+      if (seen.some(q => q.distanceTo(w) < 1.2)) continue;
+      if (colliders.some(c => Math.abs(c.x - w.x) < c.hw + .35 && Math.abs(c.z - w.z) < c.hd + .35)) continue; // lamp sits on a pillar or wall
+      seen.push(w);
+      const h = w.y - g, geo = new THREE.ConeGeometry(Math.min(1.9, h * .5), h, 20, 1, true); geo.translate(0, -h / 2, 0);
+      const m = new THREE.Mesh(geo, shaftMat.clone()); m.position.copy(w); m.renderOrder = 6; m.userData.f = f; scene.add(m); shafts.push(m);
+      if (shafts.length >= 40) break;
+    }
+  }
+  setTimeout(() => { try { buildShafts(); } catch (e) { console.warn('shafts', e); } }, 1200);
+
+  /* --- keep posed characters facing forward while their idle plays --- */
+  const _m4a = new THREE.Matrix4(), _m4b = new THREE.Matrix4(), _ax = new THREE.Vector3();
+  function yawOfM(m) { const z = _ax.set(0, 0, 1).transformDirection(m); let a = Math.atan2(z.x, z.z), h = Math.hypot(z.x, z.z); if (h < .5) { const x = _ax.set(1, 0, 0).transformDirection(m); a = Math.atan2(x.x, x.z) - Math.PI / 2; } return a; }
+  function faceFwd(g) {
+    let c = g.userData.ngHip; if (c === undefined) { c = null; g.traverse(o => { if (!c && o.isSkinnedMesh) { const i = o.skeleton.bones.findIndex(b => /Hips$/.test(b.name)); if (i >= 0) c = { sm: o, i }; } }); g.userData.ngHip = c; }
+    if (!c) return;
+    g.updateMatrixWorld(true);
+    const bind = _m4a.copy(c.sm.skeleton.boneInverses[c.i]).invert();
+    const cur = _m4b.copy(c.sm.matrixWorld).invert().multiply(c.sm.skeleton.bones[c.i].matrixWorld);
+    let d = yawOfM(cur) - yawOfM(bind); d = Math.atan2(Math.sin(d), Math.cos(d));
+    g.rotation.y -= d * .85; g.updateMatrixWorld(true);
+  }
+
+  /* --- wind sway for the bare trees --- */
+  const swayPh = new WeakMap();
+
+  /* --- rain sound bed --- */
+  let rs = null;
+  function rainSound() {
+    if (rs || !Audio.ctx || !Audio.noise) return;
+    try { const c = Audio.ctx, s = c.createBufferSource(); s.buffer = Audio.noise; s.loop = true;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = .5;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
+      const g = c.createGain(); g.gain.value = 0; s.connect(bp); bp.connect(lp); lp.connect(g); g.connect(Audio.master); s.start(); rs = g; } catch (e) { rs = false; }
+  }
+
+  /* --- adaptive resolution (desktop, not VR) --- */
+  let ema = 1 / 60, evalT = 0, warm = 6; window.RB_PRS = window.RB_PRS || 1;
+  function adapt(rdt) {
+    if (window.RB_NOADAPT || renderer.xr.isPresenting || cbOn || Q() === 'cinematic' || document.hidden) return;
+    if (warm > 0) { warm -= rdt; return; } // let shaders compile and assets settle first
+    ema += (rdt - ema) * .08; evalT += rdt; if (evalT < 1.2) return; evalT = 0;
+    let s = window.RB_PRS;
+    if (ema > 1 / 42 && s > .6) s = Math.max(.6, s - .1); else if (ema < 1 / 57 && s < 1) s = Math.min(1, s + .05); else return;
+    window.RB_PRS = s; renderer.setPixelRatio(gfxPR() * s); renderer.setSize(innerWidth, innerHeight, false); try { ULTRA.resize(); } catch (e) {}
+  }
+
+  let lastReal = performance.now(), T2 = 0;
+  const _c = new THREE.Vector3();
+  function tick(dt) {
+    const now = performance.now(), rdt = Math.min(.25, (now - lastReal) / 1000); lastReal = now; adapt(rdt);
+    T2 += dt;
+    const tr = tier(), xr = renderer.xr.isPresenting;
+    camera.getWorldPosition(_c);
+    // weather blend
+    rainAmt += (rainAmtWant() - rainAmt) * Math.min(1, dt * .5);
+    gustT -= dt; if (gustT < 0) { gustT = 5 + Math.random() * 9; gust = weather() === 'storm' ? 1.6 : .8; }
+    gust *= Math.pow(.35, dt); wind = (weather() === 'clear' ? .5 : 1) + gust;
+    const wx = Math.cos(T2 * .07) * 1.3 * wind, wz = .4 * wind;
+    // wet streets follow the rain
+    WETU.amt.value = .35 + rainAmt * (weather() === 'storm' ? 1.05 : .85); WETU.time.value = T2;
+    // rain
+    const echo = state.echoOn;
+    rain.visible = rainAmt > .02 && !echo;
+    if (rain.visible) {
+      rainU.uTime.value = T2; rainU.uCam.value.copy(_c); rainU.uAmt.value = rainAmt; rainU.uWind.value.set(wx * .9, wz);
+      rainU.uFrac.value = [.22, .45, .7, 1, 1][tr] * (xr ? .6 : 1); rainU.uFlash.value = skyUniforms.uFlash.value;
+    }
+    // splashes (CPU pool, tiny)
+    splash.visible = rain.visible && tr >= 1;
+    if (splash.visible) {
+      splashMat.uniforms.uAmt.value = rainAmt; splashMat.uniforms.uScale.value = renderer.getDrawingBufferSize(_v2).y * .9;
+      for (let i = 0; i < SN; i++) {
+        sl[i] += dt * sv[i];
+        if (sl[i] >= 1) { sl[i] = 0; const a = Math.random() * 6.283, r = 1 + Math.sqrt(Math.random()) * 12; const x = _c.x + Math.cos(a) * r, z = _c.z + Math.sin(a) * r;
+          sp[i * 3] = x; sp[i * 3 + 1] = Math.random() < rainAmt ? gh(x, z) + .03 : -999; sp[i * 3 + 2] = z; }
+      }
+      sg.attributes.position.needsUpdate = true; sg.attributes.life.needsUpdate = true;
+    }
+    // leaves
+    leaves.visible = tr >= 1 && !echo;
+    if (leaves.visible) { leafU.uTime.value = T2; leafU.uCam.value.copy(_c); leafU.uWind.value.set(wx, wz); leafU.uLight.value = .55 + skyUniforms.uFlash.value * 1.5; }
+    // lamp shafts
+    const showShafts = tr >= 1 && !echo;
+    for (const m of shafts) { m.visible = showShafts && m.position.distanceToSquared(_c) < 2500; if (m.visible) { const f = m.userData.f; const op = f.s.material ? f.s.material.opacity : 1; m.material.uniforms.uI.value = (f.base ? op / f.base : 1) * (1 + rainAmt * .5); } }
+    // tree sway
+    if (tr >= 1) for (const g of TREES) {
+      const dx = g.position.x - _c.x, dz = g.position.z - _c.z; if (dx * dx + dz * dz > 3600) continue;
+      let ph = swayPh.get(g); if (ph === undefined) { ph = Math.random() * 6.28; swayPh.set(g, ph); g.userData.ry = g.rotation.y; }
+      const a = .012 * wind; g.rotation.set(Math.sin(T2 * 1.1 + ph) * a * .6, g.userData.ry, Math.sin(T2 * .9 + ph * 1.7) * a + a * .5 * (wx > 0 ? 1 : -1));
+      g.updateMatrix(); g.updateMatrixWorld(true);
+    }
+    // title lineup: the nervous idle swings the hips a long way round; keep the three facing the player
+    if (!state.playing) for (const k in heroModels) { const g = heroModels[k]; if (g && g.visible) try { faceFwd(g); } catch (e) {} }
+    // rain audio
+    if (Audio.ctx) { rainSound(); if (rs) rs.gain.value += (((state.paused ? .4 : 1) * rainAmt * .16) - rs.gain.value) * Math.min(1, dt * 2); }
+  }
+  const _v2 = new THREE.Vector2();
+  return { tick, get rain() { return rainAmt; } };
+})();
 
 try { if (!store.get('rb-ultra', 0)) { if (settings.gfx === 'high' && !LITE) { settings.gfx = 'ultra'; store.set('rb-settings', settings); $('#setGfx').value = 'ultra'; } store.set('rb-ultra', 1); } applyGraphics(); } catch (e) {}
 /* ================= how to play ================= */
