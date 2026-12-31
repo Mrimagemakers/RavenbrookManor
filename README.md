@@ -10,6 +10,10 @@ A web and VR horror game from **PenGame Publishing, LLC**, set in the town from 
 
 For players 18 and over. See the in-game "Content, privacy and credits" section for the full content notice.
 
+## Graphics
+
+Five presets (Performance, Balanced, High, Ultra, Cinematic), a Weather setting (Storm, Rain, Clear night), rain with puddle ripples, wind, falling leaves, lamp light shafts, moon light shafts, depth of field, adaptive resolution and meshopt-compressed characters. Details, test results and licences: [docs/GRAPHICS.md](docs/GRAPHICS.md).
+
 ## Hosting
 
 The site is a static page served by GitHub Pages from the `main` branch. Everything it needs ships in this repository:
