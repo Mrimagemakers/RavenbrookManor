@@ -4476,6 +4476,7 @@ function frame() {
 function onResize() { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight, false); }
 window.addEventListener('resize', onResize);
 renderer.setAnimationLoop(frame);
+window.RB_HOLD = on => { if (renderer.xr.isPresenting) return; renderer.setAnimationLoop(on ? null : frame); };
 
 applyRole(); showCrystal(false); renderBoardList(); updateBeams(); document.body.dataset.input = inputMode; applySettings(); refreshControlsUI(); syncLostPages(); setupMedia(); loadHeroes();
 function trimShadows() { scene.traverse(o => { if (!o.isMesh || !o.castShadow) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.getWorldScale(new V3()).x; if (o.geometry.boundingSphere.radius * s < .16) o.castShadow = false; }); renderer.shadowMap.needsUpdate = true; }
@@ -6170,13 +6171,20 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { si
 
 <div class="overlay" id="trailerBox" hidden role="dialog" aria-modal="true" aria-label="Ravenbrook Manor trailer" style="z-index:60;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:3vmin">
   <div style="position:relative;width:min(1280px,100%)">
-    <video id="trailerVid" controls playsinline preload="none" poster="trailer/poster.jpg" style="width:100%;max-height:calc(100vh - 110px);display:block;border:1px solid #3a2a20;background:#000"><source src="trailer/RavenbrookManor-Trailer.mp4" type="video/mp4"></video>
+    <video id="trailerVid" controls playsinline preload="none" poster="trailer/poster.jpg" style="width:100%;max-height:calc(100vh - 110px);display:block;border:1px solid #3a2a20;background:#000"></video>
     <button class="btn" id="trailerClose" type="button" style="margin-top:12px">Close</button>
   </div>
 </div>
 <script>(function(){var box=document.getElementById('trailerBox'),v=document.getElementById('trailerVid');
-function open(){box.hidden=false;box.style.display='flex';try{v.currentTime=0;v.play();}catch(e){}}
-function close(){try{v.pause();}catch(e){}box.hidden=true;box.style.display='none';var b=document.getElementById('trailerBtn');if(b)b.focus();}
+var HD='trailer/RavenbrookManor-Trailer.mp4',SD='trailer/RavenbrookManor-Trailer-720.mp4',stall=null;
+function small(){var c=navigator.connection;return /OculusBrowser|Quest|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||Math.max(screen.width,screen.height)*(window.devicePixelRatio||1)<1700||(c&&(c.saveData||/2g|3g/.test(c.effectiveType||'')));}
+function load(src,t){v.src=src;v.load();if(t){v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t;}catch(e){}});}var p=v.play();if(p&&p.catch)p.catch(function(){});}
+v.addEventListener('waiting',function(){if(v.currentSrc.indexOf('720')>=0)return;clearTimeout(stall);stall=setTimeout(function(){if(v.readyState<3&&!v.paused){load(SD,v.currentTime);}},2500);});
+v.addEventListener('playing',function(){clearTimeout(stall);});
+v.addEventListener('error',function(){if(v.currentSrc&&v.currentSrc.indexOf('720')<0)load(SD,v.currentTime||0);});
+function hold(on){try{if(window.RB_HOLD)window.RB_HOLD(on);}catch(e){}}
+function open(){box.hidden=false;box.style.display='flex';hold(true);load(small()?SD:HD,0);}
+function close(){try{v.pause();v.removeAttribute('src');v.load();}catch(e){}hold(false);box.hidden=true;box.style.display='none';var b=document.getElementById('trailerBtn');if(b)b.focus();}
 box.style.display='none';document.getElementById('trailerBtn').addEventListener('click',open);document.getElementById('trailerClose').addEventListener('click',close);
 box.addEventListener('click',function(e){if(e.target===box)close();});document.addEventListener('keydown',function(e){if(!box.hidden&&e.key==='Escape'){e.stopPropagation();close();}},true);})();</script>
 </body></html>
