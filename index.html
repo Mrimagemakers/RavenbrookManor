@@ -660,6 +660,7 @@ body[data-input="touch"] #crosshair{width:12px;height:12px;margin:-6px 0 0 -6px}
         <label class="chk" for="setGore"><input type="checkbox" id="setGore"> Reduce blood effects</label>
         <label class="chk" for="setCap"><input type="checkbox" id="setCap"> Captions for sound cues</label>
         <label class="chk" for="setVig"><input type="checkbox" id="setVig"> Comfort vignette while moving</label>
+        <label class="chk" for="setVrH"><input type="checkbox" id="setVrH"> VR: match the heroes' eye height (recommended when seated)</label>
         <label class="chk" for="setBreak"><input type="checkbox" id="setBreak"> Remind me to take breaks</label>
       </div>
     </div>
@@ -3101,12 +3102,12 @@ function placeHeroes() {
   lineupLight.intensity = inGame ? 0 : 1.6; rimLine.intensity = inGame ? 0 : 1.2;
   for (const k in heroModels) {
     const g = heroModels[k];
-    if (!inGame) { const [x, z] = LINEUP[k]; g.position.set(x, gh(x, z), z); g.rotation.set(0, k === 'james' ? .12 : k === 'alex' ? -.12 : 0, 0); g.visible = true; continue; }
+    if (!inGame) { const [x, z] = LINEUP[k]; g.position.set(x, gh(x, z), z); g.rotation.set(0, k === 'james' ? .12 : k === 'alex' ? -.12 : 0, 0); g.userData.baseRy = g.rotation.y; g.visible = true; continue; }
     if (k === role) { g.visible = false; continue; }
     const b = BOARDS[state.board - 1], s = new V3(b.start[0], 0, b.start[1]), t = objectivePos(s) || s.clone().add(new V3(0, 0, -5));
     const f = t.clone().sub(s).setY(0).normalize(), r = new V3(-f.z, 0, f.x), side = companions.length ? -1 : 1;
     const p = s.clone().addScaledVector(r, 2.3 * side).addScaledVector(f, 2.8); collide(p, .4);
-    g.position.set(p.x, gh(p.x, p.z), p.z); g.rotation.set(0, Math.atan2(f.x, f.z), 0); g.visible = true;
+    g.position.set(p.x, gh(p.x, p.z), p.z); g.rotation.set(0, Math.atan2(f.x, f.z), 0); g.userData.baseRy = undefined; g.visible = true;
     companions.push({ g, key: k, pos: new V3(p.x, 0, p.z) });
   }
 }
@@ -3125,7 +3126,7 @@ function animateHeroes(dt, pp) {
   for (const k in heroModels) {
     const g = heroModels[k]; if (!g.visible) continue;
     if (!g.userData.rigged) g.children[0].scale.y = g.children[0].scale.x * (1 + Math.sin(T * 1.8 + k.length) * .006);
-    if (!inGame && g.userData.rigged) { camera.getWorldPosition(_hc); const want = Math.atan2(_hc.x - g.position.x, _hc.z - g.position.z) + (k === 'james' ? .25 : k === 'alex' ? -.25 : 0); let dd = want - g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); g.rotation.y += dd * Math.min(1, dt * 3); }
+    if (!inGame && g.userData.rigged) { camera.getWorldPosition(_hc); const want = Math.atan2(_hc.x - g.position.x, _hc.z - g.position.z) + (k === 'james' ? .25 : k === 'alex' ? -.25 : 0); let base = g.userData.baseRy ?? g.rotation.y; let dd = want - base; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); base += dd * Math.min(1, dt * 3); g.userData.baseRy = base; g.rotation.y = base; }
     const c = inGame && pp && g.userData.rigged ? companions.find(cc => cc.g === g) : null;
     if (c && !state.paused) {
       // keep a slot just behind you, one on each side; walk when a little behind, run to catch up
@@ -3551,6 +3552,16 @@ function applyRole() {
   state.maxHp = role === 'james' ? 150 : 100; state.hp = state.maxHp;
   document.querySelectorAll('.role[data-role]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.role === role)));
 }
+// VR: seated players, or a headset without a floor set up, end up with their eyes near the ground.
+// Measure the head for the first 2.5 s of a session (and after a recenter) and lift the player so their eyes sit at 1.68 m, level with the heroes.
+const XRH = { on: false, t: 0, sum: 0, n: 0, off: 0 };
+function vrHeight(dt, xr) {
+  if (!xr) { XRH.on = false; return 0; }
+  if (!XRH.on) { XRH.on = true; XRH.t = 0; XRH.sum = 0; XRH.n = 0;
+    try { const rs = renderer.xr.getReferenceSpace(); if (rs && !rs.__rbReset) { rs.__rbReset = true; rs.addEventListener('reset', () => { XRH.t = 0; XRH.sum = 0; XRH.n = 0; }); } } catch (e) {} }
+  if (XRH.t < 2.5) { const hy = camera.position.y; if (hy > -1.5 && hy < 3) { XRH.sum += hy; XRH.n++; } XRH.t += dt; if (XRH.n) XRH.off = Math.max(-.5, Math.min(1.8, 1.68 - XRH.sum / XRH.n)); }
+  return settings.vrHeight === false ? 0 : XRH.off;
+}
 function placeAt(p, faceYaw) { rig.position.set(p.x, gh(p.x, p.z), p.z); yaw = faceYaw; pitch = 0; camera.rotation.set(0, 0, 0); if (!renderer.xr.isPresenting) camera.position.set(0, 1.7, 0); }
 function placeAtBoardStart() {
   const b = BOARDS[state.board - 1], s = new V3(b.start[0], 0, b.start[1]);
@@ -3647,7 +3658,7 @@ function applySettings() {
   applyGraphics();
   $('#setVol').value = settings.vol; $('#volOut').textContent = Math.round(settings.vol * 100) + '%';
   $('#setWeather').value = settings.weather || 'storm'; $('#setScare').value = settings.scare; $('#setFlash').checked = settings.noFlash; $('#setGore').checked = settings.lowGore;
-  $('#setCap').checked = settings.captions; $('#setVig').checked = settings.vignette; $('#setBreak').checked = settings.breaks;
+  $('#setCap').checked = settings.captions; $('#setVig').checked = settings.vignette; $('#setVrH').checked = settings.vrHeight !== false; $('#setBreak').checked = settings.breaks;
   document.body.classList.toggle('noflash', settings.noFlash); document.body.classList.toggle('lowgore', settings.lowGore); document.body.classList.toggle('vig', settings.vignette);
   Audio.applyLevels && Audio.applyLevels();
 }
@@ -3670,6 +3681,7 @@ $('#setFlash').addEventListener('change', e => { settings.noFlash = e.target.che
 $('#setGore').addEventListener('change', e => { settings.lowGore = e.target.checked; saveSettings(); });
 $('#setCap').addEventListener('change', e => { settings.captions = e.target.checked; saveSettings(); });
 $('#setVig').addEventListener('change', e => { settings.vignette = e.target.checked; saveSettings(); });
+$('#setVrH').addEventListener('change', e => { settings.vrHeight = e.target.checked; if (e.target.checked) { XRH.t = 0; XRH.sum = 0; XRH.n = 0; } saveSettings(); });
 $('#setBreak').addEventListener('change', e => { settings.breaks = e.target.checked; saveSettings(); });
 const shakeK = () => settings.noFlash ? 0 : settings.scare === 'reduced' ? .35 : 1;
 function caption(text) {
@@ -4164,7 +4176,7 @@ function game(dt) {
   const fx = -Math.sin(dirYaw), fz = -Math.cos(dirYaw), rx = Math.cos(dirYaw), rz = -Math.sin(dirYaw);
   const p = rig.position;
   p.x += (fx * -mz + rx * mx) * sp; p.z += (fz * -mz + rz * mx) * sp;
-  collide(p, .38); p.y = gh(p.x, p.z);
+  collide(p, .38); p.y = gh(p.x, p.z) + vrHeight(dt, xr);
   rig.rotation.y = yaw;
   if (!xr) {
     bob += dt * (sprint ? 12 : 8) * Math.min(1, len);
@@ -4751,10 +4763,10 @@ const NPC_JOBS = {};
 const addJob = (key, fn, bake) => { (NPC_JOBS[key] = NPC_JOBS[key] || []).push({ fn, bake }); };
 zombies.forEach(z => {
   const u = z.userData, p = { g: z, body: u.body, chest: u.chest, head: u.head, armL: u.armL, armR: u.armR, legL: u.legL, legR: u.legR };
-  const key = u.kind === 'crawler' ? null : u.kind === 'brute' ? 'zombie_brute' : u.kind === 'ghoul' ? (u.female ? 'dancer_lady' : null) : u.female ? 'zombie_woman' : u.kind === 'runner' ? 'zombie_runner' : 'zombie_man';
+  const key = u.kind === 'brute' ? 'zombie_brute' : u.kind === 'ghoul' ? (u.female ? 'dancer_lady' : 'zombie_man') : u.female ? 'zombie_woman' : u.kind === 'runner' ? 'zombie_runner' : 'zombie_man';
   if (!key) { bakeRig(z, rigBounds(u)); return; }
   const tint = rand(.82, 1.05);
-  addJob(key, (m, gltf, f) => f.rig ? (NPC.hideBody(z, p), RIGS.attach(gltf, z, { h: f.h * rand(.95, 1.05), mode: 'zombie', tint })) : f.anim ? NPC.applyAnimated(gltf, z, p, { rotY: f.rotY, clipSpeed: f.speed, tint }) : NPC.applyStatic(key, m, z, p, { tint }), () => bakeRig(z, rigBounds(u)));
+  addJob(key, (m, gltf, f) => f.rig ? (NPC.hideBody(z, p), u.kind === 'crawler' && (u.hitY = 1.3, u.hitR = .62), RIGS.attach(gltf, z, { h: f.h * (u.kind === 'crawler' ? .97 : 1) * rand(.95, 1.05), mode: 'zombie', tint })) : f.anim ? NPC.applyAnimated(gltf, z, p, { rotY: f.rotY, clipSpeed: f.speed, tint }) : NPC.applyStatic(key, m, z, p, { tint }), () => bakeRig(z, rigBounds(u)));
 });
 {
   const vb = f => () => bakeRig(f, [...rigBounds(f.userData.parts), f.userData.cane]);
